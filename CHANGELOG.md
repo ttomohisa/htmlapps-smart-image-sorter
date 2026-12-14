@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.1.0 - 2026-12-14
+
+- Preserve unmatched decisions after removing a failed image during partial restore. Discarding an unsaved batch no longer deletes the previous autosave.
+- On failed imports and autosaves, roll back the staged backup when possible without overwriting another tab’s detected changes.
+- Explain which autosave is cleared before removing all images or starting another batch.
+- Keep keyboard focus on the updated result checkbox or filter when the grid is rebuilt.
+- Keep both retry and remove actions fully visible on narrow screens.
+- Match the Large Print Tiler header and make the alternate file picker less prominent on phones.
+- Refresh the app icon and the Japanese and English screenshots.
+- Build and publish the version from app.config.json on a main version bump, including verified standalone HTML, ZIP and SHA-256 checksums.
+- Put both alternate pickers below Choose images on phones. Pair the work JSON actions, separate backup recovery from deletion and confirm before clearing the current autosave. Keep newer changes made during the confirmation dialog.
+- Move AI processing, model and privacy information from below the results into Help, just above About this app.
+- Simplify category and result controls while retaining the outer cards, selection marks, form fields and warnings. Keep category filters clear of the toolbar on long lists.
+- Center the check marks in completed step headings and the success, review and warning icons in the results banner.
+- Preserve recoverable drafts with zero or one category, manual review flags during partial restores, and the previous backup when resuming an unchanged autosave.
+- Keep failed images available until retry can start and disable the mobile file fallback while sorting.
+- Include the bundled model and runtime license texts in Help and the ZIP, and clarify recovery, downloads and export limits in both READMEs.
+- Enable image selection, categories and Help before the embedded AI data finishes loading. Show its progress and keep inference unavailable until the data is ready.
+- Review flagged images one by one without cropping. Confirm a suggestion or choose another category to advance, and undo the last decision inside the dialog.
+- Show hidden selections and warn about overwritten manual decisions before both bulk actions. Undo the last batch to restore classifications and selection.
+- Count and filter by actual ZIP folder. Unresolved images count only as Needs Review. Show the full export count independently of search and selection.
+- Put the live progress indicators in the section headings, simplify category selection and sorting controls, and enlarge mobile review actions.
+- Simplify the bilingual header and image picker. Move version, build time and license details into Help, with a desktop footer linking to GitHub.
+- Keep results accessible at 601–700px, return to image selection after confirming a new batch, and preserve keyboard focus and file chooser behavior.
+
 ## 1.0.6 - 2026-11-11
 
 - Preserve previous autosave before starting an unrelated batch; detect cross-tab changes and stop stale overwrites without silently losing work.

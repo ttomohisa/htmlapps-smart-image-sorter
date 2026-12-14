@@ -10,6 +10,13 @@ on:
       - "assets/screenshot*.png"
       - "docs/releases/**"
       - "tests/release-contract.test.cjs"
+      - ".github/scripts/release.cjs"
+      - "CHANGELOG.md"
+      - "README*.md"
+      - "APP_SPEC.md"
+      - "DEVELOPMENT.md"
+      - "VERIFY_OFFLINE.md"
+      - "THIRD_PARTY_NOTICES.md"
       - ".github/workflows/release.yml"
       - "tests/visual-assets.test.mjs"
       - "tools/**"
@@ -34,20 +41,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
+          persist-credentials: false
           lfs: false
 
-      - name: Smoke-test GitHub Release gate for existing and absent tags
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $path = Join-Path $env:RUNNER_TEMP 'release-gate-existing.txt'
-          ./tools/check-release-gate.ps1 -Version '1.0.5' -Repository $env:GITHUB_REPOSITORY -OutputPath $path
-          if ((Get-Content -Raw $path).Trim() -ne 'publish=false') { throw 'Existing-release gate did not return publish=false' }
-
-          $path = Join-Path $env:RUNNER_TEMP 'release-gate-absent.txt'
-          ./tools/check-release-gate.ps1 -Version '0.0.0' -Repository $env:GITHUB_REPOSITORY -OutputPath $path
-          if ((Get-Content -Raw $path).Trim() -ne 'publish=true') { throw 'Absent-release gate did not return publish=true' }
+      - name: Smoke-test read-only release lookup for existing and absent tags
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd
+        with:
+          script: |
+            const {releaseByTag} = require('./.github/scripts/release.cjs');
+            const existing = await releaseByTag({github, context}, 'v1.0.6');
+            const absent = await releaseByTag({github, context}, 'v0.0.0');
+            if (existing?.tag_name !== 'v1.0.6' || absent !== null) throw new Error('Release lookup failed');
 
       - name: Verify committed release assets
         shell: pwsh
@@ -84,7 +88,6 @@ jobs:
           )
           $remainingPlaceholders = @($buildPlaceholders | Where-Object { $html.Contains($_) })
           if ($remainingPlaceholders.Count -gt 0) { throw "unresolved build placeholder remains: $($remainingPlaceholders -join ', ')" }
-          if ($html -notmatch 'v1\.0\.6') { throw 'release version is missing from generated HTML' }
           node --test ./tests/icon-brand.test.cjs
           if ($LASTEXITCODE -ne 0) { throw "Brand icon regression failed." }
           node ./tests/visual-assets.test.mjs

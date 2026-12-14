@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-Smart Image Sorter bundles third-party software/model assets into its generated standalone HTML. Their licenses remain applicable to those components.
+Smart Image Sorter bundles third-party software/model assets into its generated standalone HTML. Their licenses remain applicable to those components. In current builds, open **Help → About this app → Library and model licenses** for the original texts. The distribution ZIP also includes them under `licenses/`.
 
 ## TinyCLIP
 
@@ -25,6 +25,7 @@ The full TinyCLIP ONNX and tokenizer files are developer-only maintenance assets
 - Package: `onnxruntime-web` `1.22.0-dev.20250409-89f8206ba4`
 - License: MIT
 - License copy: `vendor/transformers/ONNXRUNTIME-LICENSE`
+- [Upstream project notices for this revision](https://github.com/microsoft/onnxruntime/blob/89f8206ba4/ThirdPartyNotices.txt) cover the wider ONNX Runtime project, not just its Web build.
 
 ## ONNX Python package
 

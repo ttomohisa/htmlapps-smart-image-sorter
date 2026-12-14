@@ -97,12 +97,18 @@ test('Help allocates its fixed header and shrinking scroll body within the viewp
   assert.match(rule('.dialog-body'), /overflow\s*:\s*auto/);
   assert.match(rule('#helpDialog[open]'), /max-height\s*:\s*85dvh/);
 });
-test('narrow title and version can wrap without hiding the version or shrinking header actions', () => {
-  assert.doesNotMatch(rule('.version-badge'), /display\s*:\s*none/);
-  assert.match(rule('.brand-name'), /flex-wrap\s*:\s*wrap/);
+test('narrow app title wraps without shrinking header actions', () => {
   assert.match(rule('.brand-name'), /white-space\s*:\s*normal/);
-  assert.match(rule('.version-badge'), /flex\s*:\s*0 0 auto/);
   assert.match(rule('.header-actions'), /flex-shrink\s*:\s*0/);
+});
+test('AI privacy and live model details appear only in Help, before app information', () => {
+  const help = html.match(/<dialog id="helpDialog"[^>]*>([\s\S]*?)<\/dialog>/)[1];
+  const intro = help.split('<details class="build-details">')[0];
+  for (const attr of ['data-i18n="helpPrivacy"', 'data-i18n="helpPrivacyBody"', 'data-i18n="helpOffline"', 'id="modelDetail"', 'id="runtimeDetail"']) {
+    assert.ok(intro.includes(attr), target + ': missing from Help before About: ' + attr);
+    assert.equal(html.split(attr).length - 1, 1, target + ': duplicated ' + attr);
+  }
+  assert.doesNotMatch(html.match(/<main\b[\s\S]*?<\/main>/)[0], /data-i18n="infoSummary"|AI処理とプライバシーについて/);
 });
 test('Help omits implementation commentary and retains user instructions', () => {
   assert.doesNotMatch(html, /data-i18n="helpScroll"/);
@@ -119,11 +125,10 @@ test('all publishing workflows require the Help regression after building', () =
   }
 });
 
-
-test('publishing version guards match app.config.json', () => {
-  const version = JSON.parse(fs.readFileSync(path.join(root, 'app.config.json'), 'utf8')).version;
-  for (const name of ['build-standalone.yml', 'deploy-pages.yml', 'preview.yml']) {
+test('publishing workflows check both version labels against app.config.json in source and built HTML', () => {
+  for (const name of ['build-standalone.yml', 'deploy-pages.yml', 'preview.yml', 'release.yml']) {
     const yaml = fs.readFileSync(path.join(root, '.github/workflows', name), 'utf8');
-    assert.ok(yaml.includes("'v" + version.split('.').join('\\.') + "'"), `${name} release guard must match ${version}`);
+    assert.ok(yaml.includes('node ./tests/header-normalization.test.mjs src/index.template.html dist/index.html'), name);
+    assert.ok(!yaml.includes("$html -notmatch 'v1"), name + ' must not pin the app version');
   }
 });

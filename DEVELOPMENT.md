@@ -95,6 +95,8 @@ SHA-256が変わった場合は、少なくとも以下を更新してくださ�
 - `tools/build-standalone.ps1`
 - `.github/workflows/build-standalone.yml`
 - `.github/workflows/deploy-pages.yml`
+- `.github/workflows/preview.yml`
+- `.github/workflows/release.yml`
 - `README.md` / `README.ja.md`
 - `APP_SPEC.md`
 - `THIRD_PARTY_NOTICES.md`
@@ -160,6 +162,14 @@ check-regression-dataset.bat -Strict
 - 処理失敗画像がZIPへ混入しない
 - `main` pushでPages workflowが起動する
 - `assets/screenshot-en.png` / `assets/screenshot-ja.png` が現行UIと一致する
+
+## 9. バージョン更新とGitHub Release
+
+1. `app.config.json` のバージョンを上げ、テンプレートの `buildVersion` と `footerVersion`、画面例、仕様、日英README、オフライン確認手順、CHANGELOG、`docs/releases/v<バージョン>.md` を更新します。ワークフロー内のバージョン変更は不要です。
+2. セットアップ後、PowerShellで `./tools/build-standalone.ps1 -OutputPath ./dist/index.html` を実行し、`node --test tests/release-contract.test.cjs` と `./tools/package-release.ps1` を実行します。PRの **Validate standalone HTML** でも配布候補を検証します。PRではタグやReleaseを作成しません。
+3. `main` でバージョンが上がると **Publish versioned GitHub Release** が自動実行されます。Pagesの公開とは別です。公開後はタグがそのコミットを指すこと、HTML・ZIP・`SHA256SUMS.txt` の3点とチェックサムを確認します。
+4. 途中で失敗した場合は、タグ、公開済みReleaseと下書き、現在の `main` を先に確認します。別コミットのタグや未完了の下書きは上書きしません。元のコミットが引き続き `main` の先頭なら同じ処理を再実行できます。手動実行も `main` 専用で、バージョンの更新有無にかかわらず未公開の版を検証します。
+
 ## Release verification note
 
 Generated HTML verification checks the five template placeholders owned by this project explicitly. Do not use a broad `__[A-Z0-9_]+__` scan against the final standalone HTML; it can flag unrelated double-underscore tokens and does not identify which build placeholder is actually unresolved. The builder itself now fails with the exact placeholder name if one of the five replacements is missing.
@@ -183,4 +193,14 @@ node --test tests/result-workflow.test.cjs
 Remove-Item Env:SORTER_HTML
 ```
 
-For a separately authorized browser pass, use synthetic images to verify folder-picker metadata, keyboard input/Clear focus, narrow/mobile layout, zero matching review items, restore, and exports. The existing accuracy suite remains required for changes to model/categories/classification behavior.
+For browser QA, build `dist/index.html` and run these scripts with Playwright and Chromium available (set `CHROMIUM_PATH` if necessary). They use synthetic images. The review flow checks the actual SVG geometry inside each circle, including the pending and failed states. The footer test compares the license text in Help with the setup files.
+
+```sh
+node scripts/startup.browser.cjs
+node scripts/sorter-flow.browser.cjs
+node scripts/session-actions.browser.cjs
+node scripts/review-flow.browser.cjs
+node scripts/mobile-footer.browser.cjs
+```
+
+Also check real folder-picker metadata and restore on target devices. The existing accuracy suite remains required for changes to model/categories/classification behavior.

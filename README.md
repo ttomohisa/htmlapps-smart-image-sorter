@@ -7,7 +7,7 @@
 
 [日本語版 README](README.ja.md)
 
-Smart Image Sorter is a single-HTML browser app for sorting batches of images with local AI. It classifies up to 500 images into predefined categories, lets you review uncertain results, and downloads the original files grouped into category ZIP folders.
+Smart Image Sorter is a single-HTML browser app for sorting batches of images with local AI. It classifies up to 500 images into predefined categories, lets you review uncertain results, and saves the originals in one ZIP with a folder per category.
 
 Selected images are not uploaded by the app. Classification, review, work-session metadata, and ZIP generation stay on the device.
 
@@ -23,11 +23,11 @@ GitHub Pages serves the initial HTML. After it loads, image processing runs loca
 
 ### English UI
 
-![Smart Image Sorter English UI showing sorting results and the needs-review flow](assets/screenshot-en.png)
+![Smart Image Sorter English UI showing image selection and category settings](assets/screenshot-en.png)
 
 ### 日本語 UI
 
-![Smart Image Sorter Japanese UI showing sorting results and the needs-review flow](assets/screenshot-ja.png)
+![Smart Image Sorter Japanese UI showing image selection and category settings](assets/screenshot-ja.png)
 
 ## Features
 
@@ -37,8 +37,8 @@ GitHub Pages serves the initial HTML. After it loads, image processing runs loca
 - **Review only uncertain results** — Images with close or low-scoring candidates are separated into a focused review flow.
 - **Manual and bulk correction** — Move individual images or selected images to another category. Bulk changes require confirmation.
 - **Failure isolation** — A broken or unsupported image does not stop the rest of the batch; failed items can be retried or removed.
-- **Original bytes in category ZIPs** — Images are not recompressed when exported. Filename collisions are resolved safely inside each category folder.
-- **Autosave and restore** — Classification results and manual edits are saved locally; reselect the same files to restore the work session.
+- **One ZIP with category folders** — Images are not recompressed when exported. Filename collisions are resolved safely inside each category folder.
+- **Autosave and restore** — Choose **Restore previous work**, then reselect the same files to recover saved results and edits.
 - **Single-HTML local runtime** — TinyCLIP vision-only INT8, label embeddings, Transformers.js, and ONNX Runtime Web are embedded into the release HTML.
 - **Japanese / English UI** — Both languages are included in the same file.
 
@@ -69,10 +69,12 @@ build-standalone.bat
 
 ## Usage
 
-1. **Add images** — Choose JPEG / PNG / WebP / AVIF files or a folder containing them.
+Choose images or categories and open Help while the embedded AI data loads. The percentage measures AI data read from the HTML, not network bytes. If loading stalls, reload the page and reselect your files.
+
+1. **Add images** — Choose JPEG / PNG / WebP / AVIF files or a folder containing them. If the photo picker on your phone doesn’t show an image, try **Choose files**.
 2. **Choose categories** — Eight recommended categories are enabled initially. Keep only the categories relevant to the batch; at least two are required.
 3. **Start sorting** — The local TinyCLIP vision model calculates image embeddings and compares them with precomputed category label embeddings.
-4. **Review uncertain images** — Use the needs-review flow only when the app flags ambiguous results.
+4. **Review flagged images** — Stay in the grid or choose **Review one by one** to view the whole image without cropping.
 5. **Correct results if needed** — Change one image, or select several and apply a confirmed bulk change.
 6. **Download the category ZIP** — Original image bytes are grouped by category without recompression.
 
@@ -80,15 +82,21 @@ build-standalone.bat
 
 An image is sent to review when its top match is relatively low, when the first and second candidates are close, or both. The displayed match value is a **relative score among the currently enabled categories**, not the probability that the result is correct.
 
+In **Review one by one**, choose a suggestion or select a category and press **Apply** to advance. Use Previous and Next to skip a decision. Undo works even after the last image. When searching, only matching flagged images appear.
+
+Category counts and filters follow ZIP destinations. An unresolved image counts only toward **Needs Review**, even though its card still shows an AI suggestion. If you save it as is, it goes in the Needs Review folder.
+
 ### Failed images
 
-Decode or inference failures are separated from normal results. Other images continue processing. Failed items can be retried individually or together, or removed from the working set. Failed images are not included in the category ZIP.
+Decode or inference failures are separated from normal results. Other images continue processing. Retry failed items individually or together with at least two categories enabled, or remove them from the batch. Failed images are not included in the category ZIP.
 
 ### Search results
 
 Use **Search filenames and folders** to find classified or failed items by filename or supplied relative folder path. Matching is a trimmed, case-insensitive literal substring, including punctuation and Japanese text. Search combines with the selected category, Needs Review, or Failed filter; pending images are not Results cards.
 
-The matching count and 60-card pages follow the search. Previous/next review and automatic advance stay within matching review items. **Select displayed** adds only classified cards on the current page, while previously selected hidden items remain selected and included in the total selection count. Existing bulk actions still act on that total selection.
+Results load in groups of 60. On desktop, **Select visible** adds only the classified cards currently shown. If you narrow the view, the selection count shows how many selected images are hidden.
+
+**Apply to selected** and **Accept AI suggestions** include hidden selections. Before applying either, check how many images are affected and how many manual decisions will be overwritten. **Undo last batch** restores the previous assignments and selection until the next classification edit, a change of work session or a reload.
 
 **Clear search** restores the current filter's unsearched view. Search is temporary, survives language switching, and resets when clearing images or starting restore. It is not autosaved or included in work JSON. ZIP, CSV, and JSON keep their existing whole-batch scope regardless of search; ZIP still excludes failed and pending images.
 
@@ -96,13 +104,17 @@ The matching count and 60-card pages follow the search. Previous/next review and
 
 The app stores category selection, strictness, compact classification results, review state, manual corrections, and file identity metadata in the browser. It does **not** save image bytes or image embeddings.
 
-To restore work, reselect the same files or folder. Matching uses relative path when available, plus filename, size, and last-modified time. Work JSON export/import is available as an explicit backup. Replacing an open work session asks for confirmation and saves the previous work in a local backup (Manage work data → Restore work before replacement). While some files are still waiting to be reselected, autosave and work JSON export preserve both current edits and unmatched restore records. Images are not backed up, so the original files must still be reselected.
+Choose **Restore previous work** or **Manage work data → Load work JSON**, then reselect the same files or folder. Use **Save work JSON** for backups, not the results JSON export. Matching uses relative path when available, plus filename, size, and last-modified time. Replacing an open work session asks for confirmation and saves the previous work in a local backup (Manage work data → Restore backup). While some files are still waiting to be reselected, autosave and work JSON export preserve both current edits and unmatched restore records. You can resume a draft with zero or one category selected. Choose at least two categories before sorting or retrying.
 
 During sorting, adding/removing images, changing categories or review strictness, retrying failed images, and replacing saved work are temporarily unavailable. Cancel sorting first to change these inputs. ZIP export uses category assignments captured when ZIP creation begins, even if results or interface language subsequently change.
 
 If you start a new batch without restoring a previous autosave, the previous work is backed up before the new batch is saved. Work opened in another tab is protected by a saved-content conflict check; if another tab changes it, autosave pauses and asks you to export a work JSON. This is best-effort protection against cross-tab overwrites, not a transactional lock. Failed deletion of saved work is reported rather than shown as completed. Work JSON generation and validation share the same record-count limit. CSV fields that begin with spreadsheet formula characters are prefixed to reduce formula-injection risk; spreadsheet behavior should still be checked when exporting externally sourced names.
 
-Corrupted or incompatible work JSON is rejected before replacing the open work. If categories change during a partial restore, unmatched records are kept without outdated automatic scores; re-sort them with the current categories. Needs Review is recalculated using the current strictness. Autosave failures are explicitly shown so you can export a work JSON manually. **Delete all saved work** clears both the autosave and its local recovery backup; **Delete current autosave** only clears the current saved session.
+Corrupted or incompatible work JSON is rejected before replacing the open work. If categories change during a partial restore, unmatched records are kept without outdated automatic scores; re-sort them with the current categories. Automatic review flags are recalculated using the current strictness. Images you sent to **Needs Review** manually stay flagged. Autosave failures are explicitly shown so you can export a work JSON manually.
+
+In **Manage work data**, **Delete current autosave** leaves any recovery backup in place. If a backup exists, **Delete all saved work** clears both. Both actions ask for confirmation.
+
+Confirming **Remove all images** or **Sort different images** clears the current batch and its autosave, not the original files. To resume later or switch to another HTML file or browser, use **Save work JSON** first. Restoring that file requires writable browser storage.
 
 ZIP export calculates checksums incrementally from original image file streams and builds the ZIP from original File/Blob references rather than retaining copied whole-file buffers. The 750 MB size limit still applies, and large exports can be slow or hit device memory limits. Filenames are sanitized while preserving extensions and complete Unicode code points; downloadable Blob URLs remain valid for 60 seconds after download is started.
 
@@ -112,9 +124,11 @@ Restore reads existing schema-v1 work JSON from raw file metadata, including leg
 
 ## Releases
 
-Version **v1.0.6** is prepared by PR #11. After merging into `main`, the **Publish versioned GitHub Release** workflow validates the app, rebuilds `dist/index.html` from the tracked source and bundled assets, and publishes a tag `v1.0.6` with three downloads: the standalone HTML, a ZIP containing that same HTML with licensing/docs/assets, and `SHA256SUMS.txt`. It does not release on PR branches and does not overwrite existing releases. The workflow can also be re-run manually on `main` if it fails.
+[GitHub Releases](https://github.com/ttomohisa/htmlapps-smart-image-sorter/releases) lists published downloads: a standalone HTML, a ZIP with that same HTML, documentation and licenses, and `SHA256SUMS.txt`. See the [v1.1.0 release notes](docs/releases/v1.1.0.md) for the changes in this version.
 
-For a pre-merge download, use the GitHub Actions **Validate standalone HTML** run's `smart-image-sorter-release-candidate-...` artifact. The historical checked-in repository-root `smart-image-sorter.html` is **not** the release artifact. Always use the generated `dist/index.html` or the versioned GitHub Release HTML, which include the current source and embedded model.
+A version bump in `app.config.json` on `main` starts a verified build and publishes the matching tag and release. PRs do not publish releases. GitHub Pages deploys separately and can include newer changes.
+
+For a pre-merge download, use the GitHub Actions **Validate standalone HTML** run's `smart-image-sorter-release-candidate-...` artifact. To test the current source, use the locally generated `index.html` or the matching CI build (`dist/index.html`). The checked-in `smart-image-sorter.html` is historical. A GitHub Release contains only the changes in its tag.
 
 This workflow cannot establish cross-browser compatibility alone: manual checks with Safari, Firefox, actual smartphones, and large ZIP files remain relevant before wider distribution.
 
@@ -162,7 +176,7 @@ collect-regression-images.bat
 check-regression-dataset.bat -Strict
 ```
 
-See [tests/accuracy/README.md](tests/accuracy/README.md) for details.
+See [tests/accuracy/README.md](https://github.com/ttomohisa/htmlapps-smart-image-sorter/blob/main/tests/accuracy/README.md) for details.
 
 ## Publish with GitHub Pages
 
@@ -197,7 +211,9 @@ If Pages has not been enabled yet, the build succeeds and the workflow summary e
 ├─ tests/
 ├─ .github/workflows/
 │  ├─ build-standalone.yml
-│  └─ deploy-pages.yml
+│  ├─ deploy-pages.yml
+│  ├─ preview.yml
+│  └─ release.yml
 ├─ setup-and-build.bat
 └─ build-standalone.bat
 ```
@@ -210,7 +226,7 @@ bbf8426b0e548881dcfd9257030dd6139fceeeb4808994968b882ecc3ada291f
 
 ## Privacy and runtime network protection
 
-The generated standalone HTML is designed to keep user images on the device.
+Open **?** and scroll to **AI processing & privacy** to check the model and runtime.
 
 - Selected images are not uploaded by the app.
 - The AI model and required browser runtime are embedded into the release HTML.
@@ -218,7 +234,7 @@ The generated standalone HTML is designed to keep user images on the device.
 - ZIP generation runs locally in the browser.
 - Autosave does not include image bytes.
 
-The hosted demo still requires the initial HTML request. For fully disconnected use, build `index.html`, disconnect the network, and open the file locally. See [VERIFY_OFFLINE.md](VERIFY_OFFLINE.md).
+The hosted demo still requires the initial HTML request. For fully disconnected use, download the release HTML or build `index.html`, then open it locally. See [VERIFY_OFFLINE.md](VERIFY_OFFLINE.md).
 
 ## Limitations
 
@@ -227,7 +243,7 @@ The hosted demo still requires the initial HTML request. For fully disconnected 
 - Match values are relative scores, not correctness probabilities.
 - Image decoding support varies by browser and platform.
 - Large batches of high-resolution images can use substantial device memory.
-- ZIP creation is limited to 750 MB of selected source images in one export.
+- The 750 MB ZIP limit applies to all sorted originals, including **Needs Review**, regardless of selection or search.
 - Failed images are excluded from the category ZIP.
 - Work restore requires reselecting the original image files.
 
@@ -235,7 +251,7 @@ The hosted demo still requires the initial HTML request. For fully disconnected 
 
 | Component | Version / configuration | License | Purpose |
 | --- | --- | --- | --- |
-| TinyCLIP | ViT-8M/16 vision-only INT8 | See upstream model terms | Image embedding |
+| TinyCLIP | ViT-8M/16 vision-only INT8 | MIT (see bundled notices) | Image embedding |
 | @huggingface/transformers | 3.8.1 | Apache-2.0 | Model preprocessing and browser runtime support |
 | onnxruntime-web | 1.22.0-dev.20250409-89f8206ba4 | MIT | ONNX inference |
 
@@ -243,7 +259,7 @@ See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party details.
 
 ## Contributing
 
-Bug reports and feature proposals are welcome through GitHub Issues. See [CONTRIBUTING.md](CONTRIBUTING.md) for development guidance.
+Bug reports and feature proposals are welcome through GitHub Issues. See [CONTRIBUTING.md](https://github.com/ttomohisa/htmlapps-smart-image-sorter/blob/main/CONTRIBUTING.md) for development guidance.
 
 ## License
 
