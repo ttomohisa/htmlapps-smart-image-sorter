@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Put both alternate pickers below Choose images on phones. Pair the work JSON actions, separate backup recovery from deletion and confirm before clearing the current autosave. Keep newer changes made during the confirmation dialog.
 - Move AI processing, model and privacy information from below the results into Help, just above About this app.
 - Simplify category and result controls while retaining the outer cards, selection marks, form fields and warnings. Keep category filters clear of the toolbar on long lists.
 - Center the check marks in completed step headings and the success, review and warning icons in the results banner.

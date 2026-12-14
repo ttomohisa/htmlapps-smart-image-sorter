@@ -272,7 +272,7 @@ function bootApp({retainInvalidFocus=false,retainClosedDetailsRects=false}={}) {
   const saved=new Map();let requestedAssets=0;
   const context=vm.createContext({console,Blob,TextEncoder,TextDecoder,URL,Uint8Array,Uint32Array,DataView,Date,Math,JSON,Number,Set,Map,Array,Object,String,Boolean,URLSearchParams,
     document,
-    window:{addEventListener:noop,scrollTo:noop,fetch:()=>{requestedAssets++;throw new Error('No runtime network in test')}},
+    window:{addEventListener(type,fn){if(type==='storage')this.onstorage=fn},scrollTo:noop,fetch:()=>{requestedAssets++;throw new Error('No runtime network in test')}},
     localStorage:{getItem:key=>saved.get(key)||null,setItem:(key,value)=>saved.set(key,value),removeItem:key=>saved.delete(key)},
     navigator:{language:'en'},location:{hash:'',search:''},requestAnimationFrame:fn=>fn(),setTimeout:()=>1,clearTimeout:noop,CSS:{escape:x=>x},innerWidth:375});
   let script=html.slice(html.indexOf('<script>')+8,html.indexOf('</script>',html.indexOf('<script>')));
@@ -659,7 +659,7 @@ test('deleting all work data removes both autosave and the recovery backup after
   const stored=new Map([['main','current'],['backup','old']]);let allow=false;
   const h=harness({images:[],WORK_SESSION_STORAGE_KEY:'main',WORK_SESSION_BACKUP_KEY:'backup',workSessionKnownRaw:'current',
     localStorage:{getItem:k=>stored.get(k)??null,removeItem:k=>stored.delete(k)},confirmBox:async()=>allow,
-    updateWorkSessionUi:()=>{}},['deleteLocalWorkSession','deleteAllWorkSessions']);
+    updateWorkSessionUi:()=>{}},['deleteLocalWorkSession','confirmWorkSessionDeletion','deleteAllWorkSessions']);
   await h.ctx.deleteAllWorkSessions();
   assert.equal(stored.size,2);
   allow=true;await h.ctx.deleteAllWorkSessions();
@@ -1073,4 +1073,23 @@ test('resuming the current autosave keeps a distinct backup; switching and impor
   assert.equal(ctx.workSessionSaveConflict,true);
   assert.equal(saved.get('backup'),other);
   assert.equal(saved.get('session'),current);
+});
+
+test('deletion never clears a session or backup replaced while the dialog is open',async()=>{
+  for(const [all,changed] of [[false,'session'],[true,'session'],[true,'backup']]){
+    const h=bootApp(),storage=h.ctx.localStorage;
+    const mainKey='smart-image-sorter.work-session.v1',backupKey='smart-image-sorter.work-session.backup.v1';
+    const value=name=>JSON.stringify({schemaVersion:1,categoryKeys:['food','scenery'],records:[legacyRecord(file({name,webkitRelativePath:''}))]});
+    const original=value('current.png'),older=value('previous.png'),next=value('new.png');
+    storage.setItem(mainKey,original);storage.setItem(backupKey,older);
+    h.ctx.window.onstorage({key:mainKey,newValue:original});
+    const request=h.$(all?'#deleteAllWorkSessionsButton':'#clearWorkSessionButton').onclick();
+    assert.ok(h.$('#confirmDialog').open);
+    storage.setItem(changed==='session'?mainKey:backupKey,next);
+    // With an empty page, storage events refresh the known session before the user answers.
+    h.ctx.window.onstorage({key:changed==='session'?mainKey:backupKey,newValue:next});
+    h.$('#confirmOk').click();await request;
+    assert.equal(storage.getItem(mainKey),changed==='session'?next:original);
+    assert.equal(storage.getItem(backupKey),changed==='backup'?next:older);
+  }
 });

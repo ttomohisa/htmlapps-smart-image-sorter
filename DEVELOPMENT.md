@@ -191,6 +191,7 @@ For browser QA, build `dist/index.html` and run these scripts with Playwright an
 ```sh
 node scripts/startup.browser.cjs
 node scripts/sorter-flow.browser.cjs
+node scripts/session-actions.browser.cjs
 node scripts/review-flow.browser.cjs
 node scripts/mobile-footer.browser.cjs
 ```

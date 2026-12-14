@@ -40,3 +40,5 @@ Work-session verification:
 6. Use **Save work JSON**, not the results JSON export. Verify the file contains metadata/results but no image bytes or data URLs.
 7. Deselect all but one category. Save and reload this draft, then repeat with no categories selected. Sorting must stay disabled until at least two categories are selected.
 8. Restore part of a batch, change categories, save work and reload. After reselecting and sorting the remaining files, manually flagged images must still be in Needs Review.
+9. In both languages at 320px and 390px, check that **Choose images** sits above **Choose folder** and **Choose files**. Use each picker. On desktop try dropping an image as well.
+10. With both an autosave and a previous backup, expand **Manage work data**. Check the paired JSON buttons, then cancel each deletion and verify both records remain. Delete only the current autosave and check **Restore backup** still works. **Delete all saved work** must remove both records after confirmation.

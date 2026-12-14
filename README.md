@@ -71,7 +71,7 @@ build-standalone.bat
 
 Choose images or categories and open Help while the embedded AI data loads. The percentage measures AI data read from the HTML, not network bytes. If loading stalls, reload the page and reselect your files.
 
-1. **Add images** — Choose JPEG / PNG / WebP / AVIF files or a folder containing them.
+1. **Add images** — Choose JPEG / PNG / WebP / AVIF files or a folder containing them. If the photo picker on your phone doesn’t show an image, try **Choose files**.
 2. **Choose categories** — Eight recommended categories are enabled initially. Keep only the categories relevant to the batch; at least two are required.
 3. **Start sorting** — The local TinyCLIP vision model calculates image embeddings and compares them with precomputed category label embeddings.
 4. **Review flagged images** — Stay in the grid or choose **Review one by one** to view the whole image without cropping.
@@ -104,13 +104,15 @@ Results load in groups of 60. On desktop, **Select visible** adds only the class
 
 The app stores category selection, strictness, compact classification results, review state, manual corrections, and file identity metadata in the browser. It does **not** save image bytes or image embeddings.
 
-Choose **Restore previous work** or **Manage work data → Load work JSON**, then reselect the same files or folder. Use **Save work JSON** for backups, not the results JSON export. Matching uses relative path when available, plus filename, size, and last-modified time. Replacing an open work session asks for confirmation and saves the previous work in a local backup (Manage work data → Restore work before replacement). While some files are still waiting to be reselected, autosave and work JSON export preserve both current edits and unmatched restore records. You can resume a draft with zero or one category selected. Choose at least two categories before sorting or retrying.
+Choose **Restore previous work** or **Manage work data → Load work JSON**, then reselect the same files or folder. Use **Save work JSON** for backups, not the results JSON export. Matching uses relative path when available, plus filename, size, and last-modified time. Replacing an open work session asks for confirmation and saves the previous work in a local backup (Manage work data → Restore backup). While some files are still waiting to be reselected, autosave and work JSON export preserve both current edits and unmatched restore records. You can resume a draft with zero or one category selected. Choose at least two categories before sorting or retrying.
 
 During sorting, adding/removing images, changing categories or review strictness, retrying failed images, and replacing saved work are temporarily unavailable. Cancel sorting first to change these inputs. ZIP export uses category assignments captured when ZIP creation begins, even if results or interface language subsequently change.
 
 If you start a new batch without restoring a previous autosave, the previous work is backed up before the new batch is saved. Work opened in another tab is protected by a saved-content conflict check; if another tab changes it, autosave pauses and asks you to export a work JSON. This is best-effort protection against cross-tab overwrites, not a transactional lock. Failed deletion of saved work is reported rather than shown as completed. Work JSON generation and validation share the same record-count limit. CSV fields that begin with spreadsheet formula characters are prefixed to reduce formula-injection risk; spreadsheet behavior should still be checked when exporting externally sourced names.
 
-Corrupted or incompatible work JSON is rejected before replacing the open work. If categories change during a partial restore, unmatched records are kept without outdated automatic scores; re-sort them with the current categories. Automatic review flags are recalculated using the current strictness. Images you sent to **Needs Review** manually stay flagged. Autosave failures are explicitly shown so you can export a work JSON manually. **Delete all saved work** clears both the autosave and its local recovery backup; **Delete current autosave** only clears the current saved session.
+Corrupted or incompatible work JSON is rejected before replacing the open work. If categories change during a partial restore, unmatched records are kept without outdated automatic scores; re-sort them with the current categories. Automatic review flags are recalculated using the current strictness. Images you sent to **Needs Review** manually stay flagged. Autosave failures are explicitly shown so you can export a work JSON manually.
+
+In **Manage work data**, **Delete current autosave** leaves any recovery backup in place. If a backup exists, **Delete all saved work** clears both. Both actions ask for confirmation.
 
 ZIP export calculates checksums incrementally from original image file streams and builds the ZIP from original File/Blob references rather than retaining copied whole-file buffers. The 750 MB size limit still applies, and large exports can be slow or hit device memory limits. Filenames are sanitized while preserving extensions and complete Unicode code points; downloadable Blob URLs remain valid for 60 seconds after download is started.
 
