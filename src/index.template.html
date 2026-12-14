@@ -363,7 +363,7 @@
     @media(max-width:700px){
       .review-entry{width:100%}
       #reviewFocusCount{margin-right:auto}
-      #singleReviewDialog .dialog-header{padding:6px 10px}
+      #singleReviewDialog .dialog-header{padding-inline:10px;padding-bottom:6px}
       .single-controls{gap:5px;padding:8px}
       .single-controls .button,.single-other .button{font-size:12px;padding-inline:9px;min-height:40px}
       .single-decisions{padding:10px}
@@ -386,7 +386,8 @@
       #singleChoices .button:not(:first-child){flex-direction:column;justify-content:center;gap:2px;text-align:center}
     }
     @media(min-width:541px) and (max-height:539px){
-      #singleReviewDialog .dialog-header,.single-controls{padding:4px 10px}
+      #singleReviewDialog .dialog-header{padding-inline:10px;padding-bottom:4px}
+      .single-controls{padding:4px 10px}
       #singlePanel{grid-template-columns:minmax(0,1fr) clamp(248px,40vw,320px)}
       .single-decisions{padding:8px}
       #singleName{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13px}

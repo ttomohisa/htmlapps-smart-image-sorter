@@ -20,7 +20,7 @@ function unzipStored(bytes) {
   return files
 }
 async function run(browser,language,width,height){
-  const page=await browser.newPage({locale:language,viewport:{width,height},hasTouch:width<=700});
+  const page=await browser.newPage({locale:language,viewport:{width,height},hasTouch:width<=700,isMobile:width===390});
   page.setDefaultTimeout(10000);
   const errors=[],key=language+'-'+width;
   page.on('pageerror',error=>errors.push(error.message));
@@ -30,6 +30,10 @@ async function run(browser,language,width,height){
   const counts=()=>el('#summaryRow button').evaluateAll(buttons=>Object.fromEntries(buttons.map(b=>[b.children[0].textContent,Number(b.children[1].textContent)])));
   const focused=async selector=>page.waitForFunction(s=>document.activeElement===document.querySelector(s),selector);
   try{
+    if(width===390){
+      const cdp=await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:59,bottom:34}});
+    }
     await page.goto(pathToFileURL(path.resolve(__dirname,'../dist/index.html')).href);
     const pictures=await page.evaluate(()=>[[1024,216],[240,900],[720,480]].map(([w,h],i)=>{
       const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
@@ -74,6 +78,12 @@ async function run(browser,language,width,height){
       }),key+' image and dialog fit');
     };
     await checkPhoto(0);await shot('review');
+    if(width===390){
+      assert.ok(await page.evaluate(()=>{
+        const rect=id=>document.querySelector(id).getBoundingClientRect();
+        return rect('#singleClose').top>=59&&rect('#singlePosition').top>=59&&innerHeight-rect('#singleUndo').bottom>=34;
+      }),'the review controls clear both safe areas');
+    }
     await click('#singleNext');await checkPhoto(1);await click('#singlePrevious');
     await checkPhoto(0);assert.equal(await el('#singleChoices button').count(),3);
     await el('#singleChoices button').nth(1).click();await checkPhoto(1);
