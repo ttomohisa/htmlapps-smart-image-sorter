@@ -28,6 +28,7 @@ function element(tag = 'div') {
     append(...xs){this.children.push(...xs)},replaceChildren(...xs){this.children=[...xs]},
     setAttribute(key,value){this.attributes[key]=String(value)},getAttribute(key){return this.attributes[key]},
     get options(){return this.children},querySelector(){return null},scrollIntoView:noop,
+    removeAttribute(key){delete this.attributes[key];delete this[key]},
     focus(){this.focused=true},addEventListener:noop};
 }
 function file(extra = {}) { return {name:'photo.png',type:'image/png',size:1024,lastModified:1700000000000,webkitRelativePath:'album/A/photo.png',...extra}; }
@@ -40,9 +41,9 @@ function entry(f, id = 'one', extra = {}) { return {id,file:f,scores:null,autoCa
 function harness(extra = {}, names = []) {
   const elements = new Map(), messages = [];
   const $ = key => {if (!elements.has(key)) elements.set(key,element());return elements.get(key)};
-  const context = vm.createContext({console,Blob,TextEncoder,Uint8Array,DataView,Date,Math,JSON,Number,Set,Map,Array,Object,String,Boolean,
+  const context = vm.createContext({assetBundle:{},console,Blob,TextEncoder,Uint8Array,DataView,Date,Math,JSON,Number,Set,Map,Array,Object,String,Boolean,
     $,$$:()=>[],document:{createElement:element},CSS:{escape:x=>x},requestAnimationFrame:fn=>fn(),setTimeout:fn=>fn(),clearTimeout:noop,
-    images:[],categories:[{id:'food',label:'Food'},{id:'scenery',label:'Scenery'}],filter:'all',resultSearchQuery:'',visibleLimit:60,lastReviewJumpId:null,resultViewGeneration:0,
+    images:[],categories:[{id:'food',label:'Food'},{id:'scenery',label:'Scenery'}],filter:'all',resultSearchQuery:'',visibleLimit:60,lastReviewJumpId:null,resultViewGeneration:0,lastBulkEdit:null,
     selectedImageIds:new Set(),mobileExpandedImageIds:new Set(),classificationDirty:false,classificationGeneration:0,classificationRunning:false,classificationCancelRequested:false,zipBuilding:false,textEmbeddingCache:null,textEmbeddingCacheKey:'',
     workSessionPending:null,workSessionRestoredIds:new Set(),workSessionRestoredRecordIndexes:new Set(),workSessionAmbiguousCount:0,workSessionAutosaveSuppressed:false,workSessionSaveFailed:false,workSessionSaveTimer:null,workSessionKnownRaw:null,workSessionAutosaveOwned:false,workSessionSaveConflict:false,WORK_SESSION_MAX_RECORDS:5000,WORK_SESSION_STORAGE_KEY:'session',WORK_SESSION_BACKUP_KEY:'backup',localStorage:{getItem:()=>null,setItem:noop,removeItem:noop},
     WORK_SESSION_SCHEMA_VERSION:1,APP_CONFIG:{version:'1.0.0'},URL:{createObjectURL:()=>`blob:${Math.random()}`,revokeObjectURL:noop},
@@ -52,7 +53,7 @@ function harness(extra = {}, names = []) {
     confirmBox:async()=>true,toast:m=>messages.push(m),tr:(key,values={})=>key+JSON.stringify(values),
     renderImageCard:x=>({id:x.id}),renderFailedCard:x=>({id:x.id}),processingErrorText:x=>x.processingError,
     ...extra});
-  const helpers = ['workFilePath','workFileRelativePath','workFileKey','workFileLooseKey','workRecordFile','categoryKeysMatch','isValidWorkSession','restoreScoreList','markWorkSessionConflict','workSessionStorageIsCurrent','clearWorkSessionTracking','restoreMatchingWorkRecords','addFiles','effectiveCategory','assignedCategory','matchesResultSearch','matchesResultView','resultViewItems','resetResultSearch','setResultSearch','clearResultSearch'];
+  const helpers = ['workFilePath','workFileRelativePath','workFileKey','workFileLooseKey','workRecordFile','categoryKeysMatch','isValidWorkSession','restoreScoreList','markWorkSessionConflict','workSessionStorageIsCurrent','clearWorkSessionTracking','restoreMatchingWorkRecords','addFiles','effectiveCategory','matchesResultSearch','matchesResultView','resultViewItems','resetResultSearch','setResultSearch','clearResultSearch','selectionSummary'];
   vm.runInContext(`const accepted=/\\.(jpe?g|png|webp|avif)$/i;\n${[...new Set([...helpers,...names])].map(sourceFunction).join('\n')}`,context);
   return {ctx:context,$,messages,elements};
 }
@@ -204,7 +205,7 @@ test('translation keys, static IDs, CSP and application JavaScript stay valid',(
   const markup=html.slice(0,html.indexOf('<script>'));const ids=[...markup.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(ids).size,ids.length);
   const csp=/<meta[^>]+http-equiv="Content-Security-Policy"[^>]+content="([^"]+)"/.exec(markup)?.[1];assert.ok(csp);assert.match(csp,/connect-src blob:/);assert.match(csp,/'wasm-unsafe-eval'/);assert.doesNotMatch(csp,/connect-src[^;]*(?:https?:|\*)/);
   const placeholders=['__APP_CONFIG_JSON__','__BUILD_MANIFEST_JSON__','__EMBEDDED_ASSET_BUNDLE_JSON__','__FIXED_CATEGORY_CATALOG_JSON__','__ACCURACY_REGRESSION_CONFIG_JSON__'];
-  let script=html.slice(html.indexOf('<script>')+8,html.lastIndexOf('</script>'));
+  let script=html.slice(html.indexOf('<script>')+8,html.indexOf('</script>',html.indexOf('<script>')));
   for(const placeholder of placeholders) {if(process.env.SORTER_HTML)assert.ok(!html.includes(placeholder),placeholder);script=script.replaceAll(placeholder,'{}')}
   new vm.Script(script);
 });
@@ -213,7 +214,7 @@ test('translation keys, static IDs, CSP and application JavaScript stay valid',(
 // download navigation remain browser QA. Production handlers run unchanged.
 function bootApp({retainInvalidFocus=false,retainClosedDetailsRects=false}={}) {
   const nodes=new Map(),staticNodes=[],documentListeners=new Map(),downloads=[],nativeFocusUpdates=[];
-  const document={documentElement:{},activeElement:null,
+  const document={documentElement:{lang:'en'},activeElement:null,
     addEventListener(type,fn){if(!documentListeners.has(type))documentListeners.set(type,[]);documentListeners.get(type).push(fn)},
     dispatch(type,event){for(const fn of documentListeners.get(type)||[])fn(event)}};
   function createElement(tag) {
@@ -274,10 +275,9 @@ function bootApp({retainInvalidFocus=false,retainClosedDetailsRects=false}={}) {
     window:{addEventListener:noop,scrollTo:noop,fetch:()=>{requestedAssets++;throw new Error('No runtime network in test')}},
     localStorage:{getItem:key=>saved.get(key)||null,setItem:(key,value)=>saved.set(key,value),removeItem:key=>saved.delete(key)},
     navigator:{language:'en'},location:{hash:'',search:''},requestAnimationFrame:fn=>fn(),setTimeout:()=>1,clearTimeout:noop,CSS:{escape:x=>x},innerWidth:375});
-  let script=html.slice(html.indexOf('<script>')+8,html.lastIndexOf('</script>'));
+  let script=html.slice(html.indexOf('<script>')+8,html.indexOf('</script>',html.indexOf('<script>')));
   const replacements={__APP_CONFIG_JSON__:JSON.stringify(JSON.parse(fs.readFileSync(path.join(root,'app.config.json')))),__BUILD_MANIFEST_JSON__:'{}',__EMBEDDED_ASSET_BUNDLE_JSON__:'{}',__FIXED_CATEGORY_CATALOG_JSON__:JSON.stringify({categories:categoryDefs}),__ACCURACY_REGRESSION_CONFIG_JSON__:fs.readFileSync(path.join(root,'tests/accuracy/regression-config.json'),'utf8')};
   for(const [key,value] of Object.entries(replacements))script=script.replaceAll(key,value);
-  script=script.replace(/const assetBundle=[^\n]+;/,'const assetBundle={};');
   const close=script.lastIndexOf('})();');assert.ok(close>0);
   script=script.slice(0,close)+`globalThis.testApi={setImages(value){images=value},getQuery(){return resultSearchQuery},getFilter(){return filter},getImages(){return images},renderResults,beginWorkSessionRestore,makeWorkSession};`+script.slice(close);
   vm.runInContext(script,context);return{ctx:context,api:context.testApi,$,document,downloads,finishNativeFocusUpdates(){for(const update of nativeFocusUpdates.splice(0))update()},requestedAssets:()=>requestedAssets};
@@ -836,7 +836,7 @@ test('accuracy dataset cannot switch during an asynchronous run and updates can 
   const elements=new Map(),$=key=>{if(!elements.has(key))elements.set(key,{disabled:false,hidden:true,style:{},textContent:'',replaceChildren:noop});return elements.get(key)};
   let startInference,finishInference,report=null;
   const started=new Promise(r=>startInference=r),inference=new Promise(r=>finishInference=r);
-  const ctx=vm.createContext({$,$$:()=>[],accuracyFiles:[oldFile],accuracyRunning:false,benchmarkRunning:false,
+  const ctx=vm.createContext({assetBundle:{},$,$$:()=>[],accuracyFiles:[oldFile],accuracyRunning:false,benchmarkRunning:false,
     accuracyCancelRequested:false,accuracyLastReport:null,accuracyReportStale:false,accuracyPredictionCache:new Map(),
     accepted:/\.png$/i,accuracyDatasetInfo:()=>({valid:1,total:1,complete:true}),loadModels:async()=>({}),accuracyTextBundle:async()=>({}),
     computeImageEmbedding:async()=>{startInference();await inference;return[1,0]},
@@ -857,4 +857,114 @@ test('accuracy dataset cannot switch during an asynchronous run and updates can 
   assert.equal($('#accuracyChooseButton').disabled,false);
   ctx.setAccuracyFiles([newFile]);
   assert.equal(ctx.accuracyFiles[0].name,'new.png');
+});
+
+function typeSearch(h,value) {
+  const input=h.$('#resultSearchInput');input.value=value;input.oninput({target:input});
+}
+function summaryCounts(h) {
+  return Object.fromEntries(h.$('#summaryRow').children.map(b=>[b.children[0].textContent,Number(b.children[1].textContent)]));
+}
+test('folder counts and category filters never double-count automatic or manual Needs Review',()=>{
+  const images=[...mixed(),classified(file({name:'more.png'}),'manual',{manualCategoryId:'__review__'})];
+  const h=viewHarness({images});h.ctx.renderResults();
+  const counts=summaryCounts(h);
+  assert.equal(counts.Food,1);assert.equal(counts.Scenery,1);assert.equal(counts['review{}'],2);
+  assert.deepEqual(ids(h.ctx.resultViewItems('food')),['food']);
+  assert.deepEqual(ids(h.ctx.resultViewItems('__review__')),['review','manual']);
+  assert.deepEqual(ids(h.ctx.resultViewItems('__failed__')),['failed']);
+  assert.equal(h.$('#zipScope').textContent,'zipScopeReview{"count":4,"review":2}');
+  images[1].manualCategoryId='scenery';h.ctx.renderResults();
+  assert.equal(summaryCounts(h).Scenery,2);assert.deepEqual(ids(h.ctx.resultViewItems('scenery')),['review','scenery']);
+});
+test('hidden selection includes results beyond the current page and survives language changes',()=>{
+  const images=Array.from({length:63},(_,i)=>classified(file({name:'item-'+i+'.png'}),'i'+i));
+  const h=bootApp();h.api.setImages(images);h.api.renderResults();h.$('#loadMoreButton').click();
+  h.$('#selectVisibleButton').click();typeSearch(h,'item-');
+  assert.equal(h.$('#selectionCount').textContent,'63 selected (3 hidden)');
+  h.$('#languageButton').click();assert.equal(h.$('#selectionCount').textContent,'63枚選択（うち3枚は非表示）');
+});
+for(const id of ['bulkApplyButton','bulkAcceptButton']) {
+  test(id+' discloses hidden and overwritten manual choices before editing; cancel is inert, undo restores every choice',async()=>{
+    const h=selectedBulkApp(),images=h.api.getImages();
+    images[0].manualCategoryId='scenery';images[1].manualCategoryId='__review__';typeSearch(h,'旅行');
+    const original=JSON.stringify(h.api.makeWorkSession().records);
+    assert.equal(h.$('#selectionCount').textContent,'2 selected (1 hidden)');
+    const action=h.$('#'+id);action.focus();
+    const cancelled=action.click();assert.equal(h.$('#confirmDialog').open,true);
+    assert.match(h.$('#confirmMessage').textContent,/1 hidden/);assert.match(h.$('#confirmMessage').textContent,/2 manual/);
+    h.$('#confirmCancel').click();await cancelled;
+    assert.equal(JSON.stringify(h.api.makeWorkSession().records),original);
+    assert.equal(h.$('#undoBulkButton').hidden,true);assertFocus(h,action);
+    const pending=action.click();h.$('#confirmOk').click();await pending;
+    assert.equal(h.$('#selectionCount').textContent,'0 selected');
+    const target=id==='bulkAcceptButton'?'food':'document';
+    assert.deepEqual(images.map(x=>x.manualCategoryId),[target,target]);
+    assert.equal(h.$('#undoBulkButton').hidden,false);
+    typeSearch(h,'Dinner');h.$('#languageButton').click();h.$('#undoBulkButton').click();
+    assert.equal(h.api.getQuery(),'Dinner');assert.equal(h.$('#selectionCount').textContent,'2枚選択（うち1枚は非表示）');
+    assert.equal(JSON.stringify(h.api.makeWorkSession().records),original);assert.equal(h.$('#undoBulkButton').hidden,true);
+  });
+}
+test('bulk undo restores the last review filter, selection and cursor, but cannot replace a newer individual edit',async()=>{
+  const h=bootApp(),images=mixed().slice(0,2);h.api.setImages(images);h.api.renderResults();h.$('#reviewFocusButton').click();
+  h.$('#selectVisibleButton').click();const pending=h.$('#bulkAcceptButton').click();h.$('#confirmOk').click();await pending;
+  assert.equal(h.api.getFilter(),'all');h.$('#undoBulkButton').click();
+  assert.equal(h.api.getFilter(),'__review__');assert.equal(h.$('#reviewPositionLabel').textContent,'1 / 1');
+  assert.equal(h.$('#selectionCount').textContent,'1 selected');
+  const again=h.$('#bulkAcceptButton').click();h.$('#confirmOk').click();await again;
+  const card=h.$('#imageGrid').children[1];
+  const descendants=x=>[x,...x.children.flatMap(descendants)];
+  const select=descendants(card).find(x=>x.tagName==='SELECT');select.value='animal';select.onchange();
+  assert.equal(h.$('#undoBulkButton').hidden,true);h.$('#undoBulkButton').click();assert.equal(images[1].manualCategoryId,'animal');
+});
+test('one-at-a-time review follows search, moves forward, restores prior flags and keeps hidden reviews intact',()=>{
+  const images=['yes-a','hidden','yes-b'].map(id=>classified(file({name:id+'.png',webkitRelativePath:''}),id,{
+    review:true,url:'blob:'+id,scores:[{categoryId:'food',prob:.49},{categoryId:'animal',prob:.42}]
+  }));
+  images[0].manualCategoryId='__review__';
+  const h=bootApp();h.api.setImages(images);h.api.renderResults();typeSearch(h,'yes-');
+  const open=h.$('#singleReviewButton');open.focus();open.click();
+  assert.equal(h.$('#singleReviewDialog').open,true);assert.equal(h.$('#singleReviewImage').src,'blob:yes-a');
+  h.$('#singleNext').click();assert.equal(h.$('#singleReviewImage').src,'blob:yes-b');
+  h.$('#singlePrevious').click();assert.equal(h.$('#singleReviewImage').src,'blob:yes-a');
+  h.$('#singleChoices').children[1].click();assert.equal(images[0].manualCategoryId,'animal');
+  assert.equal(h.$('#singleReviewImage').src,'blob:yes-b');
+  h.$('#singleUndo').click();assert.equal(images[0].manualCategoryId,'__review__');assert.equal(h.$('#singleReviewImage').src,'blob:yes-a');
+  h.$('#singleChoices').children[0].click();
+  h.$('#singleCategory').value='document';h.$('#singleCategory').onchange();h.$('#singleApply').click();
+  assert.equal(h.$('#singleComplete').hidden,false);assert.equal(images[1].manualCategoryId,null);
+  assert.deepEqual(Array.from(h.api.makeWorkSession().records,r=>r.manualCategoryId),['food',null,'document']);
+  assert.match(h.$('#singleComplete').textContent,/matching/i);
+  h.$('#singleClose').click();assert.equal(h.$('#singleReviewDialog').open,false);assert.equal(h.api.getFilter(),'all');
+  assert.equal(h.$('#singleReviewButton').disabled,true);assert.equal(h.$('#imageGrid').children.length,2);
+  assert.equal(h.$('#sortingReviewCount').textContent,1);assert.equal(h.requestedAssets(),0);
+});
+test('one-at-a-time review can undo the final decision and returns focus to the grid entry on close',()=>{
+  const h=bootApp(),images=[mixed()[1]];h.api.setImages(images);h.api.renderResults();
+  h.$('#singleReviewButton').focus();h.$('#singleReviewButton').click();
+  assert.equal(h.$('#singleNext').disabled,true);
+  h.$('#singleChoices').children[0].click();assert.equal(h.$('#singleComplete').hidden,false);
+  h.$('#singleUndo').click();assert.equal(images[0].manualCategoryId,null);assert.equal(h.$('#singleComplete').hidden,true);
+  h.$('#singleClose').click();assertFocus(h,h.$('#singleReviewButton'));assert.equal(h.$('#sortingReviewCount').textContent,1);
+});
+test('restored rankings keep only active destinations, leaving an all-inactive ranking pending without losing a valid override',()=>{
+  const inactive=legacyRecord(a,'animal',{manualCategoryId:'scenery'});
+  const mixed=legacyRecord(b,'animal',{manualCategoryId:null,scores:[{categoryId:'animal',prob:.8},{categoryId:'food',prob:.2}]});
+  const {ctx}=restore([inactive,mixed],[a,b]);
+  assert.equal(ctx.images[0].scores,null);assert.equal(ctx.images[0].autoCategoryId,null);
+  assert.equal(ctx.images[0].manualCategoryId,'scenery');
+  assert.deepEqual(Array.from(ctx.images[1].scores,x=>x.categoryId),['food']);
+  assert.equal(ctx.images[1].autoCategoryId,'food');
+  assert.equal(ctx.effectiveCategory(ctx.images[1]),'food');
+  assert.equal(ctx.isValidWorkSession({schemaVersion:1,categoryKeys:['food','scenery'],records:[legacyRecord(a,'unknown')]}),false);
+});
+test('leaving the review filter explicitly is not reversed by a later undo of the last bulk edit',async()=>{
+  const h=bootApp(),images=mixed().slice(0,2);images[0].review=true;
+  h.api.setImages(images);h.api.renderResults();h.$('#reviewFocusButton').click();
+  const checkbox=h.$('#imageGrid').children[0].children[0].children[1].children[0];
+  checkbox.checked=true;checkbox.onchange();
+  const pending=h.$('#bulkAcceptButton').click();h.$('#confirmOk').click();await pending;
+  assert.equal(h.api.getFilter(),'__review__');h.$('#reviewFocusButton').click();assert.equal(h.api.getFilter(),'all');
+  h.$('#undoBulkButton').click();assert.equal(h.api.getFilter(),'all');
 });

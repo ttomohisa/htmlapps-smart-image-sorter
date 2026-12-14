@@ -23,6 +23,7 @@ At widths up to 600px, the bottom navigation exposes **Images / Categories / Res
 
 ## Release runtime
 
+- Bind the app controls before the embedded AI data finishes loading. Preserve early file and category selections. Show progress based on embedded data read, not total transfer size, and gate inference until the data is ready. An interrupted load must not silently enable sorting.
 - Model: **TinyCLIP ViT-8M/16 · vision-only INT8**
 - File: `models/TinyCLIP-ViT-8M-16-Text-3M-YFCC15M-ONNX/onnx/vision_model_quantized.onnx`
 - Size: `8,957,217` bytes
@@ -50,6 +51,8 @@ Focused review:
 - supports previous / next navigation
 - shows current review position
 - automatically advances after resolving the current review item
+- keeps the grid available alongside an optional **Review one by one** dialog. This dialog uses the original local Blob URL, fits the entire image, and shows the top three suggestions and a selector for all active categories. Previous/next skip resolved items. One undo is available inside the dialog, including after the final decision.
+- limits the dialog to matching flagged items. Closing via Escape, the backdrop, Close or Back to grid restores focus to the opener or the results heading if the opener is unavailable.
 
 ## Results search
 
@@ -58,7 +61,7 @@ Focused review:
 - One view predicate drives the grid, 60-card paging, displayed selection, and search-scoped review navigation/auto-advance.
 - Query changes reset paging and the review cursor. Zero matches retain query/filter and expose a specific empty state with Clear.
 - Global counts keep their existing meaning. If hidden review items remain, zero matching reviews must not claim that all review is complete.
-- Select displayed adds only classified cards from the currently rendered page. Hidden existing selections remain selected; bulk actions retain their explicit total-selection scope.
+- Select visible adds only classified cards from the currently rendered page. The total selection includes hidden selections and discloses how many are outside the rendered page, including filtered-out items.
 - ZIP/CSV/JSON retain existing whole-batch scope and exclusions; search never changes scores, manual decisions, error state, or original bytes.
 - Search is ephemeral, survives JA/EN switching, resets on batch clear/restore start, and is excluded from autosave/work JSON.
 
@@ -66,8 +69,8 @@ Focused review:
 
 - Individual cards can accept the AI suggestion or move to another category.
 - Multiple selected cards can be reassigned together.
-- Bulk reassignment requires the shared confirmation dialog.
-- The confirmation uses the localized category label rather than the internal key.
+- Both bulk reassignment and accepting AI suggestions use the shared confirmation dialog. Show the selected count, hidden count when nonzero, any manual decisions to be overwritten, and a localized category label for a fixed destination.
+- One in-memory undo restores manual overrides (including null and explicit review) and the batch selection. Restore an emptied review view and cursor unless the user has since changed views. Another edit, a category-set change, clearing or replacing work, and reload invalidate undo. Persist the resulting classification, not the undo history.
 
 ## Per-image failures
 
@@ -83,6 +86,8 @@ Failed items:
 ## ZIP export
 
 - Original image bytes are stored without recompression.
+- Category filters, global counts and ZIP folders share one effective destination per sorted image. Automatic and explicit **Needs Review** assignments count only there, while AI suggestions stay visible on the cards.
+- The ZIP label shows the total across all sorted images, including flagged images and excluding pending and failed ones. Neither search, category filters, paging nor selection limits this download.
 - ZIP entry names are sanitized for invalid path characters.
 - Filename collision detection is case-insensitive after sanitization.
 - Generated suffixes are rechecked, so names such as `foo.jpg`, another `foo.jpg`, and an existing `foo_2.jpg` remain unique.

@@ -69,16 +69,22 @@ build-standalone.bat
 
 ## Usage
 
+Choose images or categories and open Help while the embedded AI data loads. The percentage measures AI data read from the HTML, not network bytes. If loading stalls, reload the page and reselect your files.
+
 1. **Add images** — Choose JPEG / PNG / WebP / AVIF files or a folder containing them.
 2. **Choose categories** — Eight recommended categories are enabled initially. Keep only the categories relevant to the batch; at least two are required.
 3. **Start sorting** — The local TinyCLIP vision model calculates image embeddings and compares them with precomputed category label embeddings.
-4. **Review uncertain images** — Use the needs-review flow only when the app flags ambiguous results.
+4. **Review flagged images** — Stay in the grid or choose **Review one by one** to view the whole image without cropping.
 5. **Correct results if needed** — Change one image, or select several and apply a confirmed bulk change.
 6. **Download the category ZIP** — Original image bytes are grouped by category without recompression.
 
 ### What “Needs review” means
 
 An image is sent to review when its top match is relatively low, when the first and second candidates are close, or both. The displayed match value is a **relative score among the currently enabled categories**, not the probability that the result is correct.
+
+In **Review one by one**, choose a suggestion or select a category and press **Apply** to advance. Use Previous and Next to skip a decision. Undo works even after the last image. When searching, only matching flagged images appear.
+
+Category counts and filters follow ZIP destinations. An unresolved image counts only toward **Needs Review**, even though its card still shows an AI suggestion. If you save it as is, it goes in the Needs Review folder.
 
 ### Failed images
 
@@ -88,7 +94,9 @@ Decode or inference failures are separated from normal results. Other images con
 
 Use **Search filenames and folders** to find classified or failed items by filename or supplied relative folder path. Matching is a trimmed, case-insensitive literal substring, including punctuation and Japanese text. Search combines with the selected category, Needs Review, or Failed filter; pending images are not Results cards.
 
-The matching count and 60-card pages follow the search. Previous/next review and automatic advance stay within matching review items. **Select displayed** adds only classified cards on the current page, while previously selected hidden items remain selected and included in the total selection count. Existing bulk actions still act on that total selection.
+Results load in groups of 60. On desktop, **Select visible** adds only the classified cards currently shown. If you narrow the view, the selection count shows how many selected images are hidden.
+
+**Apply to selected** and **Accept AI suggestions** include hidden selections. Before applying either, check how many images are affected and how many manual decisions will be overwritten. **Undo last batch** restores the previous assignments and selection until the next classification edit, a change of work session or a reload.
 
 **Clear search** restores the current filter's unsearched view. Search is temporary, survives language switching, and resets when clearing images or starting restore. It is not autosaved or included in work JSON. ZIP, CSV, and JSON keep their existing whole-batch scope regardless of search; ZIP still excludes failed and pending images.
 

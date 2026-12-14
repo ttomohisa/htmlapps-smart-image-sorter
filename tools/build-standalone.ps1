@@ -132,6 +132,7 @@ $buildManifest = [ordered]@{
   prebuiltRepositoryAsset = $true
 }
 $bundleJson = $bundle | ConvertTo-Json -Depth 30 -Compress
+$buildManifest.embeddedCharacters = $bundleJson.Length
 $buildManifestJson = $buildManifest | ConvertTo-Json -Depth 10 -Compress
 $html = $template.Replace('__APP_CONFIG_JSON__',$appConfig.Trim()).Replace('__BUILD_MANIFEST_JSON__',$buildManifestJson).Replace('__EMBEDDED_ASSET_BUNDLE_JSON__',$bundleJson).Replace('__FIXED_CATEGORY_CATALOG_JSON__',$categoryDefs.Trim()).Replace('__ACCURACY_REGRESSION_CONFIG_JSON__',$regressionConfig.Trim())
 

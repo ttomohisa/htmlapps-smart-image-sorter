@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Enable image selection, categories and Help before the embedded AI data finishes loading. Show its progress and keep inference unavailable until the data is ready.
+- Review flagged images one by one without cropping. Confirm a suggestion or choose another category to advance, and undo the last decision inside the dialog.
+- Show hidden selections and warn about overwritten manual decisions before both bulk actions. Undo the last batch to restore classifications and selection.
+- Count and filter by actual ZIP folder. Unresolved images count only as Needs Review. Show the full export count independently of search and selection.
 - Put the live progress indicators in the section headings, simplify category selection and sorting controls, and enlarge mobile review actions.
 - Simplify the bilingual header and image picker. Move version, build time and license details into Help, with a desktop footer linking to GitHub.
 - Keep results accessible at 601–700px, return to image selection after confirming a new batch, and preserve keyboard focus and file chooser behavior.
