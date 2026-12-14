@@ -95,6 +95,8 @@ SHA-256が変わった場合は、少なくとも以下を更新してくださ�
 - `tools/build-standalone.ps1`
 - `.github/workflows/build-standalone.yml`
 - `.github/workflows/deploy-pages.yml`
+- `.github/workflows/preview.yml`
+- `.github/workflows/release.yml`
 - `README.md` / `README.ja.md`
 - `APP_SPEC.md`
 - `THIRD_PARTY_NOTICES.md`
@@ -160,6 +162,7 @@ check-regression-dataset.bat -Strict
 - 処理失敗画像がZIPへ混入しない
 - `main` pushでPages workflowが起動する
 - `assets/screenshot-en.png` / `assets/screenshot-ja.png` が現行UIと一致する
+
 ## Release verification note
 
 Generated HTML verification checks the five template placeholders owned by this project explicitly. Do not use a broad `__[A-Z0-9_]+__` scan against the final standalone HTML; it can flag unrelated double-underscore tokens and does not identify which build placeholder is actually unresolved. The builder itself now fails with the exact placeholder name if one of the five replacements is missing.
@@ -183,4 +186,13 @@ node --test tests/result-workflow.test.cjs
 Remove-Item Env:SORTER_HTML
 ```
 
-For a separately authorized browser pass, use synthetic images to verify folder-picker metadata, keyboard input/Clear focus, narrow/mobile layout, zero matching review items, restore, and exports. The existing accuracy suite remains required for changes to model/categories/classification behavior.
+For browser QA, build `dist/index.html` and run these scripts with Playwright and Chromium available (set `CHROMIUM_PATH` if necessary). They use synthetic images. The review flow checks the actual SVG geometry inside each circle, including the pending and failed states. The footer test compares the license text in Help with the setup files.
+
+```sh
+node scripts/startup.browser.cjs
+node scripts/sorter-flow.browser.cjs
+node scripts/review-flow.browser.cjs
+node scripts/mobile-footer.browser.cjs
+```
+
+Also check real folder-picker metadata and restore on target devices. The existing accuracy suite remains required for changes to model/categories/classification behavior.

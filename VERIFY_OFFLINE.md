@@ -4,11 +4,11 @@ After `setup-and-build.bat` completes:
 
 1. Disconnect the network or use DevTools Network → Offline.
 2. Open `index.html` directly with `file://`.
-3. Add a few images.
+3. Add at least three images, for example a portrait named `pick-tall.png`, a landscape named `pick-wide.png` and another named `other.png`.
 4. Enable at least two categories.
 5. Run sorting.
-6. Select several images and send them to Needs Review. Filter by filename and open Review one by one. Check portrait and landscape images for cropping, confirm a suggestion, then undo. Close with Escape and check focus.
-7. Select two images, change the search so one is hidden, and choose Accept AI suggestions. Verify the hidden count and any manual overwrite count. Cancel, then repeat and confirm. Undo the batch and check both images.
+6. Send both `pick-` images to Needs Review. Search for `pick-` and open Review one by one. Check portrait and landscape images for cropping, confirm a suggestion, then undo. Close with Escape and check focus.
+7. Clear search and clear any selection. Select two images, change the search so one is hidden, and choose Accept AI suggestions. Verify the hidden count and any manual overwrite count. Cancel, then repeat and confirm. Undo the batch and check both images.
 8. Export CSV, JSON, and a category ZIP with a search active and some images still flagged.
 
 Expected behavior:
@@ -18,6 +18,8 @@ Expected behavior:
 - CSP contains `connect-src blob:` and `'wasm-unsafe-eval'`.
 - ZIP contains all sorted originals, not just selected or matching images. Compare each folder to its global count. Unresolved images appear only under Needs Review.
 - The release runtime reports TinyCLIP vision-only INT8.
+- In Help → About this app, expand each bundled license and check that it is readable without a network connection.
+- Confirm all images to show the green success mark. Check the review banner after flagging one image, the pending banner after adding a corrupt synthetic PNG and the failure banner after sorting again. Check that the heading and banner marks stay centered in all four states. With fewer than two categories, retry must stay disabled and keep the failed image listed.
 
 Build integrity checks:
 
@@ -33,6 +35,8 @@ Work-session verification:
 1. Classify several images and manually change at least one category.
 2. Confirm the work-session status changes to autosaved.
 3. Reload the page while still offline.
-4. Click the restore action, then reselect the same image files or folder.
+4. Choose **Restore previous work**, then reselect the same image files or folder. Any existing recovery backup should remain available.
 5. Confirm classification results and manual changes return without any network request.
-6. Export a work JSON and verify it contains metadata/results but no image bytes or data URLs.
+6. Use **Save work JSON**, not the results JSON export. Verify the file contains metadata/results but no image bytes or data URLs.
+7. Deselect all but one category. Save and reload this draft, then repeat with no categories selected. Sorting must stay disabled until at least two categories are selected.
+8. Restore part of a batch, change categories, save work and reload. After reselecting and sorting the remaining files, manually flagged images must still be in Needs Review.

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Center the check marks in completed step headings and the success, review and warning icons in the results banner.
+- Preserve recoverable drafts with zero or one category, manual review flags during partial restores, and the previous backup when resuming an unchanged autosave.
+- Keep failed images available until retry can start and disable the mobile file fallback while sorting.
+- Include the bundled model and runtime license texts in Help and the ZIP, and clarify recovery, downloads and export limits in both READMEs.
 - Enable image selection, categories and Help before the embedded AI data finishes loading. Show its progress and keep inference unavailable until the data is ready.
 - Review flagged images one by one without cropping. Confirm a suggestion or choose another category to advance, and undo the last decision inside the dialog.
 - Show hidden selections and warn about overwritten manual decisions before both bulk actions. Undo the last batch to restore classifications and selection.

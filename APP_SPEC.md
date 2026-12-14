@@ -17,7 +17,7 @@
 5. Correct individual or selected images.
 6. Download original image bytes grouped into category folders inside one ZIP.
 
-The three section headings carry the progress markers. Image and category counts are shown next to their respective headings. Check marks distinguish selected categories without relying on color, including when selecting from More categories.
+The three section headings show either a step number or a centered check mark. In the results banner, center the success, review, pending or warning icon inside its circle, even when the text wraps. Image and category counts are shown next to their respective headings. Check marks distinguish selected categories without relying on color, including when selecting from More categories.
 
 At widths up to 600px, the bottom navigation exposes **Images / Categories / Results**. Images and Categories scroll to the top edge of the corresponding card with a header offset so the card boundary remains visible.
 
@@ -51,7 +51,7 @@ Focused review:
 - supports previous / next navigation
 - shows current review position
 - automatically advances after resolving the current review item
-- keeps the grid available alongside an optional **Review one by one** dialog. This dialog uses the original local Blob URL, fits the entire image, and shows the top three suggestions and a selector for all active categories. Previous/next skip resolved items. One undo is available inside the dialog, including after the final decision.
+- keeps the grid available alongside an optional **Review one by one** dialog. This dialog uses the original local Blob URL, fits the entire image, and shows up to three top suggestions and a selector for all active categories. Previous/next skip resolved items. One undo is available inside the dialog, including after the final decision.
 - limits the dialog to matching flagged items. Closing via Escape, the backdrop, Close or Back to grid restores focus to the opener or the results heading if the opener is unavailable.
 
 ## Results search
@@ -79,7 +79,7 @@ Decode or inference errors are stored on the affected image only and do not abor
 Failed items:
 
 - are shown separately
-- can be retried individually or together
+- can be retried individually or together after the AI data is ready and at least two categories are selected
 - can be removed from the working set
 - are excluded from category ZIP export
 
@@ -108,7 +108,7 @@ The browser stores compact metadata only:
 
 Image bytes and 512-dimensional image embeddings are not persisted.
 
-Restore requires reselecting the same files. Matching uses relative path where available plus filename, byte size, and last-modified timestamp. Work JSON export/import provides an explicit backup path.
+Choose **Restore previous work** or **Load work JSON** before reselecting the same files. Resuming an unchanged autosave on an empty page preserves the previous recovery backup. Unranked drafts can store fewer than two categories; sorting still requires at least two. Explicit Needs Review assignments survive category changes during a partial restore. Matching uses relative path where available plus filename, byte size, and last-modified timestamp. Work JSON export/import provides an explicit backup path.
 
 Intake identity uses a structured tuple of known normalized relative path (or no path), case-preserved basename, byte size, and timestamp. Distinct known paths are retained; exact repeated identities are deduplicated. Pathless and folder selections are not silently combined.
 
@@ -167,6 +167,6 @@ Modal Help locks background page scrolling. Its header stays visible while its b
 
 ## App information and responsive layout
 
-- Help ends with **About this app**: version, MIT license, UTC build time, full app license and third-party license details. The app version does not appear in the header.
+- Help ends with **About this app**: version, MIT license, UTC build time, the app license and the bundled TinyCLIP, Transformers.js and ONNX Runtime Web license texts. The app version does not appear in the header.
 - Above 700px, show the local-processing badge, drop instructions and footer with version, license and GitHub link. Keep image and folder selection, the mobile file picker fallback and the privacy note available without drag and drop.
-- Above 600px, show setup and results together. At 600px and below, switch to Results after sorting. Confirming **Sort other images** after ZIP export returns to image selection. Canceling keeps the results and files.
+- Above 600px, show setup and results together. At 600px and below, switch to Results after sorting. Confirming **Sort different images** after ZIP export returns to image selection. Canceling keeps the results and files.

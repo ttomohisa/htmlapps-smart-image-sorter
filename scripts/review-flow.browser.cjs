@@ -19,6 +19,25 @@ function unzipStored(bytes) {
   assert.equal(bytes.readUInt32LE(p),0x02014b50);
   return files
 }
+async function checkResultMarks(page,kind){
+  await page.locator('#resultState.'+kind).waitFor();
+  const marks=await page.locator('#resultStateIcon, .workflow-number.is-complete:visible').evaluateAll(elements=>elements.map(mark=>{
+    const circle=mark.getBoundingClientRect(),row=mark.parentElement.getBoundingClientRect();
+    const svg=mark.querySelector('svg');
+    if(!svg)return {id:mark.id,missing:true};
+    // Measure the visible paths, not just the SVG viewport or its parent.
+    const box=svg.getBBox();
+    const center=new DOMPoint(box.x+box.width/2,box.y+box.height/2).matrixTransform(svg.getScreenCTM());
+    return {
+      id:mark.id,decorative:mark.getAttribute('aria-hidden')==='true',
+      dx:center.x-circle.x-circle.width/2,dy:center.y-circle.y-circle.height/2,
+      rowOffset:circle.y+circle.height/2-row.y-row.height/2
+    }
+  }));
+  for(const id of ['workflowStepResults','resultStateIcon'])assert.ok(marks.some(m=>m.id===id),id);
+  const misplaced=marks.filter(m=>!m.decorative||Math.abs(m.dx)>=.5||Math.abs(m.dy)>=.5||Math.abs(m.rowOffset)>=.5);
+  assert.deepEqual(misplaced,[],kind+' marks should be centered within their circles and rows');
+}
 async function run(browser,language,width,height){
   const page=await browser.newPage({locale:language,viewport:{width,height},hasTouch:width<=700,isMobile:width===390});
   page.setDefaultTimeout(10000);
@@ -56,6 +75,7 @@ async function run(browser,language,width,height){
     assert.equal((await counts())[review],3);
     assert.equal((await counts())[food],0);
     assert.ok(await el('.prediction-label').first().innerText());
+    await checkResultMarks(page,'review');
     await shot('grid');
     await el('#resultSearchInput').fill('pick-');
     await click('#singleReviewButton');await el('#singleReviewDialog').waitFor();
@@ -107,6 +127,7 @@ async function run(browser,language,width,height){
     await click('#bulkAcceptButton');await click('#confirmOk');await click('#undoBulkButton');
     assert.match(await el('#selectionCount').innerText(),/3.*2/);
     await el('#bulkCategorySelect').selectOption('document');await click('#bulkApplyButton');await click('#confirmOk');
+    await checkResultMarks(page,'success');
     await click('#undoBulkButton');assert.equal((await counts())[food],1);assert.equal((await counts())[review],2);
     await click('#clearSelectionButton');await click('.image-select');
     assert.match(await el('#zipScope').innerText(),/3.*2/);
@@ -118,6 +139,23 @@ async function run(browser,language,width,height){
     for(const folder of [food,review])assert.equal([...entries.keys()].filter(p=>p.startsWith(folder+'/')).length,totals[folder]);
     for(const [i,file] of files.entries())assert.deepEqual(entries.get((i?review:food)+'/'+file.name),file.buffer);
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('smart-image-sorter.work-session.v1')||'null')?.records.map(x=>x.manualCategoryId).join(',')==='food,__review__,__review__');
+    // A new unreadable image produces a pending state followed by a failure.
+    await el('#imageInput').setInputFiles({name:'broken.png',mimeType:'image/png',buffer:Buffer.from('not a PNG')});
+    assert.equal(await el('#sortingPendingCount').innerText(),'1');
+    await checkResultMarks(page,'review');
+    if(width<=600)await click('[data-mobile-nav="categories"]');
+    await click('#classifyButton');await checkResultMarks(page,'warning');
+    assert.equal(await el('#sortingFailedCount').innerText(),'1');
+    if(width===1348){
+      await click('#resultSearchClearButton');
+      const chips=el('#categoryList input');
+      for(let i=1;i<8;i++)await chips.nth(i).press('Space');
+      assert.equal(await el('#categoryCount').innerText(),'1');
+      for(const selector of ['#retryFailedButton','[data-retry-image]'])assert.ok(await el(selector).isDisabled());
+      await chips.nth(1).press('Space');
+      for(const selector of ['#retryFailedButton','[data-retry-image]'])assert.ok(await el(selector).isEnabled());
+      await click('[data-retry-image]');await checkResultMarks(page,'warning');
+    }
     assert.deepEqual(errors,[]);
     console.log('PASS',key,'review, bulk undo, autosave, ZIP folders:',[...entries.keys()].join(', '));
   }catch(e){await shot('failure');throw e}

@@ -65,9 +65,7 @@ Save-Url "https://cdn.jsdelivr.net/npm/@huggingface/transformers@$transformersVe
 Save-Url "https://cdn.jsdelivr.net/npm/@huggingface/transformers@$transformersVersion/LICENSE" (Join-Path $vendorRoot 'TRANSFORMERS-LICENSE') 32
 Save-Url "https://cdnjs.cloudflare.com/ajax/libs/onnxruntime-web/$ortVersion/ort-wasm-simd-threaded.mjs" (Join-Path $vendorRoot 'ort-wasm-simd-threaded.mjs') 1024
 Save-Url "https://cdnjs.cloudflare.com/ajax/libs/onnxruntime-web/$ortVersion/ort-wasm-simd-threaded.wasm" (Join-Path $vendorRoot 'ort-wasm-simd-threaded.wasm') 1024
-if (-not (Test-Path (Join-Path $vendorRoot 'ONNXRUNTIME-LICENSE'))) {
-  "onnxruntime-web is distributed under the MIT License.`nSee: https://github.com/microsoft/onnxruntime/blob/main/LICENSE`n" | Set-Content -Path (Join-Path $vendorRoot 'ONNXRUNTIME-LICENSE') -Encoding UTF8
-}
+Assert-RepoAsset (Join-Path $vendorRoot 'ONNXRUNTIME-LICENSE') 1024 'ONNX Runtime license'
 
 # TinyCLIP runtime metadata required by Transformers.js. No full model or tokenizer is downloaded here.
 $tinyOnnx = 'https://huggingface.co/onnx-community/TinyCLIP-ViT-8M-16-Text-3M-YFCC15M-ONNX/resolve/main'

@@ -415,6 +415,24 @@ for(const id of ['csvButton','jsonButton']) {
 }
 
 
+test('failed images keep their status when retry cannot start',async()=>{
+  for(const count of [0,1,2]){
+    for(const mode of ['single','all']){
+      const img=entry(file(),'failed',{processingError:'decode',processingErrorDetail:'bad image'});
+      let attempts=0;
+      const {ctx}=harness({
+        images:[img],activeCategoryDefs:()=>categoryDefs.slice(0,count),
+        runClassification:async()=>{attempts++}
+      },['canSortImages','clearProcessingFailure','retryFailedImage','retryFailedImages']);
+      if(mode==='single')await ctx.retryFailedImage(img);
+      else await ctx.retryFailedImages();
+      assert.equal(img.processingError,count<2?'decode':null,mode+' '+count);
+      assert.equal(img.processingErrorDetail,count<2?'bad image':'');
+      assert.equal(attempts,count<2?0:1);
+    }
+  }
+});
+
 test('cancelling the final image prevents classification commit and a second run',async()=>{
   let resolveEmbedding,loads=0,rankingCalls=0;
   const waiting=new Promise(resolve=>{resolveEmbedding=resolve});
@@ -432,6 +450,8 @@ test('cancelling the final image prevents classification commit and a second run
   const processing=h.ctx.runClassification();
   await Promise.resolve();await Promise.resolve();await Promise.resolve();
   assert.equal(h.ctx.classificationRunning,true);
+  assert.equal(h.$('#fileFallbackButton').disabled,true);
+  assert.equal(h.$('#fileFallbackInput').disabled,true);
   await h.ctx.runClassification();
   assert.equal(loads,1,'a second run must not load or classify concurrently');
   assert.equal(h.ctx.addFiles([file({name:'new.png'})]),undefined);
@@ -443,6 +463,8 @@ test('cancelling the final image prevents classification commit and a second run
   assert.equal(rankingCalls,0);
   assert.equal(h.ctx.classificationRunning,false);
   assert.equal(h.$('#strictnessSelect').disabled,false);
+  assert.equal(h.$('#fileFallbackButton').disabled,false);
+  assert.equal(h.$('#fileFallbackInput').disabled,false);
   assert.ok(h.messages.some(m=>m.startsWith('cancelled')));
 });
 
@@ -967,4 +989,88 @@ test('leaving the review filter explicitly is not reversed by a later undo of th
   const pending=h.$('#bulkAcceptButton').click();h.$('#confirmOk').click();await pending;
   assert.equal(h.api.getFilter(),'__review__');h.$('#reviewFocusButton').click();assert.equal(h.api.getFilter(),'all');
   h.$('#undoBulkButton').click();assert.equal(h.api.getFilter(),'all');
+});
+
+for (const categoryKeys of [[],['food']]) {
+  test('autosave and work JSON restore a draft without enabling inference (categories: '+categoryKeys.length+')',async()=>{
+    const saved=new Map(),defs=categoryDefs.map(c=>({...c,selected:categoryKeys.includes(c.key)}));
+    const manual=categoryKeys[0]||'__review__';
+    let exported;
+    const {ctx,$}=harness({
+      FIXED_CATEGORY_CATALOG:defs,activeCategoryDefs:()=>defs.filter(c=>c.selected),
+      images:[entry(a,'current',{manualCategoryId:manual}),entry(b,'bad',{processingError:'decode'})],
+      language:'en',renderCategories:noop,downloadBlob:blob=>{exported=blob},
+      localStorage:{getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)}
+    },['scoreForSession','makeWorkSession','writeLocalWorkSession','readLocalWorkSession','exportWorkSession',
+       'applyWorkSessionSettings','activeCategoryEntries','beginWorkSessionRestore','canSortImages','updateClassifyButton']);
+    ctx.writeLocalWorkSession();
+    const draft=ctx.readLocalWorkSession();
+    assert.ok(draft,'autosave must be readable');
+    ctx.exportWorkSession();
+    const work=JSON.parse(await exported.text());
+    assert.equal(ctx.isValidWorkSession(work),true);
+    assert.deepEqual(work.categoryKeys,categoryKeys);
+    for(const c of defs)c.selected=true;
+    ctx.images=[];
+    ctx.beginWorkSessionRestore(work);
+    ctx.addFiles([a,b]);
+    assert.deepEqual(ctx.activeCategoryDefs().map(c=>c.key),categoryKeys);
+    assert.equal(ctx.images[0].manualCategoryId,manual);
+    assert.equal(ctx.images[1].processingError,'decode');
+    assert.equal($('#classifyButton').disabled,true);
+    for(const c of defs)c.selected=['food','scenery'].includes(c.key);
+    ctx.updateClassifyButton();
+    assert.equal($('#classifyButton').disabled,false);
+    ctx.workSessionAutosaveOwned=false; // A fresh batch can back up the recovered draft.
+    ctx.writeLocalWorkSession();
+    assert.equal(ctx.workSessionSaveFailed,false);
+    assert.deepEqual(JSON.parse(saved.get('backup')).categoryKeys,categoryKeys);
+    assert.deepEqual(ctx.readLocalWorkSession().categoryKeys,['food','scenery']);
+  });
+}
+test('draft validation still rejects unknown or duplicate keys and rankings without two categories',()=>{
+  const {ctx}=harness(),record=legacyRecord(a);
+  const draft={schemaVersion:1,categoryKeys:['food'],records:[{...record,autoCategoryId:null,scores:null}]};
+  for(const categoryKeys of [['unknown'],['food','unknown'],['food','food']]){
+    assert.equal(ctx.isValidWorkSession({...draft,categoryKeys}),false);
+  }
+  assert.equal(ctx.isValidWorkSession({...draft,records:[record]}),false);
+  assert.equal(ctx.isValidWorkSession({...draft,categoryKeys:[],records:[record]}),false);
+});
+test('an explicit review flag survives category edits during a partial restore, including after reload',()=>{
+  const pending=legacyRecord(b,'animal',{manualCategoryId:'__review__'});
+  const {ctx}=harness({images:[entry(a)],workSessionPending:{schemaVersion:1,categoryKeys:['food','animal'],records:[pending]}},
+    ['scoreForSession','makeWorkSession']);
+  const work=ctx.makeWorkSession();
+  assert.equal(work.records[1].scores,null);
+  assert.equal(work.records[1].autoCategoryId,null);
+  assert.equal(work.records[1].manualCategoryId,'__review__');
+  const resumed=restore(work.records,[a,b]);
+  assert.equal(resumed.ctx.images[1].manualCategoryId,'__review__');
+});
+test('resuming the current autosave keeps a distinct backup; switching and import still back up current work',async()=>{
+  const session=f=>({schemaVersion:1,categoryKeys:['food','scenery'],records:[legacyRecord(f)]});
+  const current=JSON.stringify(session(a)),other=JSON.stringify(session(b)),saved=new Map([['session',current],['backup',other]]);
+  let restored=null;
+  const {ctx}=harness({workSessionKnownRaw:current,beginWorkSessionRestore:s=>{restored=s},
+    localStorage:{getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)}
+  },['readLocalWorkSession','readWorkSessionBackup','backupWorkSessionBeforeReplace','requestWorkSessionRestore','writeLocalWorkSession','makeWorkSession','scoreForSession']);
+  assert.equal(await ctx.requestWorkSessionRestore(ctx.readLocalWorkSession()),true);
+  assert.equal(JSON.stringify(restored),current);
+  assert.equal(saved.get('backup'),other);
+  ctx.images=[entry(a)];ctx.writeLocalWorkSession();
+  assert.equal(saved.get('backup'),other,'the first autosave after resume must not replace the backup either');
+  ctx.images=[];
+  const active=saved.get('session');
+  assert.equal(await ctx.requestWorkSessionRestore(ctx.readWorkSessionBackup()),true);
+  assert.equal(saved.get('backup'),active);
+  assert.equal(saved.get('session'),other);
+  assert.equal(await ctx.requestWorkSessionRestore(session(plain)),true);
+  assert.equal(saved.get('backup'),other);
+  assert.equal(saved.get('session'),JSON.stringify(session(plain)));
+  saved.set('session',current); // Another tab advanced this session.
+  assert.equal(await ctx.requestWorkSessionRestore(ctx.readLocalWorkSession()),false);
+  assert.equal(ctx.workSessionSaveConflict,true);
+  assert.equal(saved.get('backup'),other);
+  assert.equal(saved.get('session'),current);
 });

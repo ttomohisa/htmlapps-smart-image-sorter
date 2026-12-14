@@ -86,7 +86,12 @@ Assert-RealFile (Join-Path $root 'vendor\transformers\ort-wasm-simd-threaded.mjs
 Assert-RealFile (Join-Path $root 'vendor\transformers\ort-wasm-simd-threaded.wasm') 1024
 Assert-RealFile (Join-Path $modelRoot 'config.json') 64
 Assert-RealFile (Join-Path $modelRoot 'preprocessor_config.json') 64
-Assert-RealFile (Join-Path $modelRoot 'LICENSE') 32
+$tinyClipLicense = Join-Path $modelRoot 'LICENSE'
+$transformersLicense = Join-Path $root 'vendor\transformers\TRANSFORMERS-LICENSE'
+$onnxLicense = Join-Path $root 'vendor\transformers\ONNXRUNTIME-LICENSE'
+Assert-RealFile $tinyClipLicense 1024
+Assert-RealFile $transformersLicense 10000
+Assert-RealFile $onnxLicense 1024
 Assert-RealFile $modelPath 1MB
 
 $modelSha = Get-Sha256 $modelPath
@@ -109,7 +114,7 @@ $bundle = [ordered]@{ schemaVersion=1; dependencies=[ordered]@{
   model=[ordered]@{assets=[ordered]@{
     config=(Encode-Asset (Join-Path $modelRoot 'config.json') 'application/json' 'auto')
     preprocessor=(Encode-Asset (Join-Path $modelRoot 'preprocessor_config.json') 'application/json' 'auto')
-    license=(Encode-Asset (Join-Path $modelRoot 'LICENSE') 'text/plain' 'auto')
+    license=(Encode-Asset $tinyClipLicense 'text/plain' 'auto')
     'vision-model'=(Encode-Asset $modelPath 'application/octet-stream' 'gzip')
   }}
   fixed=[ordered]@{assets=[ordered]@{
@@ -120,6 +125,11 @@ $bundle = [ordered]@{ schemaVersion=1; dependencies=[ordered]@{
 $buildManifest = [ordered]@{
   version = (($appConfig | ConvertFrom-Json).version)
   builtAtUtc = (Get-Date).ToUniversalTime().ToString('s') + 'Z'
+  licenses = [ordered]@{
+    tinyclip = (Get-Content -Raw -Encoding UTF8 $tinyClipLicense)
+    transformers = (Get-Content -Raw -Encoding UTF8 $transformersLicense)
+    onnx = (Get-Content -Raw -Encoding UTF8 $onnxLicense)
+  }
   runtimeModelId = 'TinyCLIP-ViT-8M-16-Text-3M-YFCC15M-ONNX'
   runtimeMode = 'vision-split'
   modelLabel = 'TinyCLIP ViT-8M/16 · vision-only INT8'
@@ -133,7 +143,8 @@ $buildManifest = [ordered]@{
 }
 $bundleJson = $bundle | ConvertTo-Json -Depth 30 -Compress
 $buildManifest.embeddedCharacters = $bundleJson.Length
-$buildManifestJson = $buildManifest | ConvertTo-Json -Depth 10 -Compress
+# External license text belongs in a script string, never in HTML markup.
+$buildManifestJson = ($buildManifest | ConvertTo-Json -Depth 10 -Compress).Replace('<','\u003c')
 $html = $template.Replace('__APP_CONFIG_JSON__',$appConfig.Trim()).Replace('__BUILD_MANIFEST_JSON__',$buildManifestJson).Replace('__EMBEDDED_ASSET_BUNDLE_JSON__',$bundleJson).Replace('__FIXED_CATEGORY_CATALOG_JSON__',$categoryDefs.Trim()).Replace('__ACCURACY_REGRESSION_CONFIG_JSON__',$regressionConfig.Trim())
 
 $buildPlaceholders = @(

@@ -39,6 +39,20 @@ async function main(){
  assert.ok(bounds.top>=bounds.clipTop-1&&bounds.bottom<=bounds.clipBottom+1,label+': Help end reachable '+JSON.stringify(bounds));
  if([1360,320].includes(width))await page.screenshot({path:path.join(evidence,label+'.png')});
  const header=await page.locator('#helpDialog '+cfg.header).boundingBox();assert.ok(header&&header.y>=0&&header.y+header.height<=height,label+': Help header visible');
+ await page.locator(cfg.end).click();
+ for(const [key,file] of Object.entries({
+   tinyclip:'models/TinyCLIP-ViT-8M-16-Text-3M-YFCC15M-ONNX/LICENSE',
+   transformers:'vendor/transformers/TRANSFORMERS-LICENSE',
+   onnx:'vendor/transformers/ONNXRUNTIME-LICENSE'
+ })){
+   const text=page.locator('[data-license="'+key+'"]');
+   assert.equal(await text.count(),1,label+': '+key+' license is present');
+   const expected=fs.readFileSync(path.resolve(__dirname,'..',file),'utf8');
+   assert.equal(await text.textContent(),expected,label+': '+key+' license text');
+   await text.locator('..').locator('summary').click();
+   assert.ok(await text.isVisible(),label+': '+key+' license is readable');
+   assert.ok(await text.evaluate(el=>el.scrollWidth<=el.clientWidth),label+': '+key+' license wraps');
+ }
  await page.keyboard.press('Escape');assert.equal(await page.locator('#helpDialog').isVisible(),false,label+': Escape closes Help');
  await page.locator('#helpButton').click();await page.locator(cfg.close).click();assert.equal(await page.locator('#helpDialog').isVisible(),false,label+': close');
  assert.deepEqual(errors,[],label+': runtime errors');assert.deepEqual(requests,[],label+': external requests');console.log('PASS '+label);

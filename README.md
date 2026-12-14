@@ -38,7 +38,7 @@ GitHub Pages serves the initial HTML. After it loads, image processing runs loca
 - **Manual and bulk correction** — Move individual images or selected images to another category. Bulk changes require confirmation.
 - **Failure isolation** — A broken or unsupported image does not stop the rest of the batch; failed items can be retried or removed.
 - **Original bytes in category ZIPs** — Images are not recompressed when exported. Filename collisions are resolved safely inside each category folder.
-- **Autosave and restore** — Classification results and manual edits are saved locally; reselect the same files to restore the work session.
+- **Autosave and restore** — Choose **Restore previous work**, then reselect the same files to recover saved results and edits.
 - **Single-HTML local runtime** — TinyCLIP vision-only INT8, label embeddings, Transformers.js, and ONNX Runtime Web are embedded into the release HTML.
 - **Japanese / English UI** — Both languages are included in the same file.
 
@@ -88,7 +88,7 @@ Category counts and filters follow ZIP destinations. An unresolved image counts 
 
 ### Failed images
 
-Decode or inference failures are separated from normal results. Other images continue processing. Failed items can be retried individually or together, or removed from the working set. Failed images are not included in the category ZIP.
+Decode or inference failures are separated from normal results. Other images continue processing. Retry failed items individually or together with at least two categories enabled, or remove them from the batch. Failed images are not included in the category ZIP.
 
 ### Search results
 
@@ -104,13 +104,13 @@ Results load in groups of 60. On desktop, **Select visible** adds only the class
 
 The app stores category selection, strictness, compact classification results, review state, manual corrections, and file identity metadata in the browser. It does **not** save image bytes or image embeddings.
 
-To restore work, reselect the same files or folder. Matching uses relative path when available, plus filename, size, and last-modified time. Work JSON export/import is available as an explicit backup. Replacing an open work session asks for confirmation and saves the previous work in a local backup (Manage work data → Restore work before replacement). While some files are still waiting to be reselected, autosave and work JSON export preserve both current edits and unmatched restore records. Images are not backed up, so the original files must still be reselected.
+Choose **Restore previous work** or **Manage work data → Load work JSON**, then reselect the same files or folder. Use **Save work JSON** for backups, not the results JSON export. Matching uses relative path when available, plus filename, size, and last-modified time. Replacing an open work session asks for confirmation and saves the previous work in a local backup (Manage work data → Restore work before replacement). While some files are still waiting to be reselected, autosave and work JSON export preserve both current edits and unmatched restore records. You can resume a draft with zero or one category selected. Choose at least two categories before sorting or retrying.
 
 During sorting, adding/removing images, changing categories or review strictness, retrying failed images, and replacing saved work are temporarily unavailable. Cancel sorting first to change these inputs. ZIP export uses category assignments captured when ZIP creation begins, even if results or interface language subsequently change.
 
 If you start a new batch without restoring a previous autosave, the previous work is backed up before the new batch is saved. Work opened in another tab is protected by a saved-content conflict check; if another tab changes it, autosave pauses and asks you to export a work JSON. This is best-effort protection against cross-tab overwrites, not a transactional lock. Failed deletion of saved work is reported rather than shown as completed. Work JSON generation and validation share the same record-count limit. CSV fields that begin with spreadsheet formula characters are prefixed to reduce formula-injection risk; spreadsheet behavior should still be checked when exporting externally sourced names.
 
-Corrupted or incompatible work JSON is rejected before replacing the open work. If categories change during a partial restore, unmatched records are kept without outdated automatic scores; re-sort them with the current categories. Needs Review is recalculated using the current strictness. Autosave failures are explicitly shown so you can export a work JSON manually. **Delete all saved work** clears both the autosave and its local recovery backup; **Delete current autosave** only clears the current saved session.
+Corrupted or incompatible work JSON is rejected before replacing the open work. If categories change during a partial restore, unmatched records are kept without outdated automatic scores; re-sort them with the current categories. Automatic review flags are recalculated using the current strictness. Images you sent to **Needs Review** manually stay flagged. Autosave failures are explicitly shown so you can export a work JSON manually. **Delete all saved work** clears both the autosave and its local recovery backup; **Delete current autosave** only clears the current saved session.
 
 ZIP export calculates checksums incrementally from original image file streams and builds the ZIP from original File/Blob references rather than retaining copied whole-file buffers. The 750 MB size limit still applies, and large exports can be slow or hit device memory limits. Filenames are sanitized while preserving extensions and complete Unicode code points; downloadable Blob URLs remain valid for 60 seconds after download is started.
 
@@ -122,7 +122,7 @@ Restore reads existing schema-v1 work JSON from raw file metadata, including leg
 
 [v1.0.6](https://github.com/ttomohisa/htmlapps-smart-image-sorter/releases/tag/v1.0.6) includes the standalone HTML, a ZIP with the same HTML, licenses and documentation, and SHA-256 checksums. GitHub Pages can include newer changes. The release workflow skips an existing release and does not publish from PR branches.
 
-For a pre-merge download, use the GitHub Actions **Validate standalone HTML** run's `smart-image-sorter-release-candidate-...` artifact. The historical checked-in repository-root `smart-image-sorter.html` is **not** the release artifact. Always use the generated `dist/index.html` or the versioned GitHub Release HTML, which include the current source and embedded model.
+For a pre-merge download, use the GitHub Actions **Validate standalone HTML** run's `smart-image-sorter-release-candidate-...` artifact. To test the current source, use the locally generated `index.html` or the matching CI build (`dist/index.html`). The checked-in `smart-image-sorter.html` is historical. A GitHub Release contains only the changes in its tag.
 
 This workflow cannot establish cross-browser compatibility alone: manual checks with Safari, Firefox, actual smartphones, and large ZIP files remain relevant before wider distribution.
 
@@ -170,7 +170,7 @@ collect-regression-images.bat
 check-regression-dataset.bat -Strict
 ```
 
-See [tests/accuracy/README.md](tests/accuracy/README.md) for details.
+See [tests/accuracy/README.md](https://github.com/ttomohisa/htmlapps-smart-image-sorter/blob/main/tests/accuracy/README.md) for details.
 
 ## Publish with GitHub Pages
 
@@ -235,7 +235,7 @@ The hosted demo still requires the initial HTML request. For fully disconnected 
 - Match values are relative scores, not correctness probabilities.
 - Image decoding support varies by browser and platform.
 - Large batches of high-resolution images can use substantial device memory.
-- ZIP creation is limited to 750 MB of selected source images in one export.
+- The 750 MB ZIP limit applies to all sorted originals, including **Needs Review**, regardless of selection or search.
 - Failed images are excluded from the category ZIP.
 - Work restore requires reselecting the original image files.
 
@@ -251,7 +251,7 @@ See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party details.
 
 ## Contributing
 
-Bug reports and feature proposals are welcome through GitHub Issues. See [CONTRIBUTING.md](CONTRIBUTING.md) for development guidance.
+Bug reports and feature proposals are welcome through GitHub Issues. See [CONTRIBUTING.md](https://github.com/ttomohisa/htmlapps-smart-image-sorter/blob/main/CONTRIBUTING.md) for development guidance.
 
 ## License
 
