@@ -17,7 +17,7 @@ Expected behavior:
 - No HTTP/HTTPS request is made during classification.
 - CSP contains `connect-src blob:` and `'wasm-unsafe-eval'`.
 - ZIP contains all sorted originals, not just selected or matching images. Compare each folder to its global count. Unresolved images appear only under Needs Review.
-- The release runtime reports TinyCLIP vision-only INT8.
+- In both languages, open Help and scroll to **AI processing & privacy** above **About this app**. Check for TinyCLIP vision-only INT8 and a runtime that changes from **Not loaded** before sorting to **WASM** after sorting. Neither should require expanding **About this app**.
 - In Help → About this app, expand each bundled license and check that it is readable without a network connection.
 - Confirm all images to show the green success mark. Check the review banner after flagging one image, the pending banner after adding a corrupt synthetic PNG and the failure banner after sorting again. Check that the heading and banner marks stay centered in all four states. With fewer than two categories, retry must stay disabled and keep the failed image listed.
 

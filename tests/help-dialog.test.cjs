@@ -101,6 +101,15 @@ test('narrow app title wraps without shrinking header actions', () => {
   assert.match(rule('.brand-name'), /white-space\s*:\s*normal/);
   assert.match(rule('.header-actions'), /flex-shrink\s*:\s*0/);
 });
+test('AI privacy and live model details appear only in Help, before app information', () => {
+  const help = html.match(/<dialog id="helpDialog"[^>]*>([\s\S]*?)<\/dialog>/)[1];
+  const intro = help.split('<details class="build-details">')[0];
+  for (const attr of ['data-i18n="helpPrivacy"', 'data-i18n="helpPrivacyBody"', 'data-i18n="helpOffline"', 'id="modelDetail"', 'id="runtimeDetail"']) {
+    assert.ok(intro.includes(attr), target + ': missing from Help before About: ' + attr);
+    assert.equal(html.split(attr).length - 1, 1, target + ': duplicated ' + attr);
+  }
+  assert.doesNotMatch(html.match(/<main\b[\s\S]*?<\/main>/)[0], /data-i18n="infoSummary"|AI処理とプライバシーについて/);
+});
 test('Help omits implementation commentary and retains user instructions', () => {
   assert.doesNotMatch(html, /data-i18n="helpScroll"/);
   assert.doesNotMatch(html, /helpScroll:'ヘルプ内をスクロールしている間も閉じるボタンを使えます。背景ページは動きません。'/);

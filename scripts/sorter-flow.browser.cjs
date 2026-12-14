@@ -58,6 +58,9 @@ async function check(browser, width, language) {
   await el('#classifyButton').click();
   await el('#zipButton:enabled').waitFor({timeout:60000});
   assert.ok(await results.isVisible());
+  await el('#helpButton').click();
+  assert.equal(await el('#helpDialog #runtimeDetail').innerText(), 'WASM');
+  await page.keyboard.press('Escape');
   if (width <= 700) {
     const toggle = el('.mobile-card-toggle').first();
     await toggle.click();

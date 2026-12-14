@@ -19,6 +19,8 @@
 
 The three section headings show either a step number or a centered check mark. In the results banner, center the success, review, pending or warning icon inside its circle, even when the text wraps. Image and category counts are shown next to their respective headings. Check marks distinguish selected categories without relying on color, including when selecting from More categories.
 
+Keep the setup panels and image cards distinct. Use check marks and background color for category choices and a leading mark for the active filter. When filters and bulk actions stay on screen while scrolling, do not overlap them.
+
 At widths up to 600px, the bottom navigation exposes **Images / Categories / Results**. Images and Categories scroll to the top edge of the corresponding card with a header offset so the card boundary remains visible.
 
 ## Release runtime
@@ -168,5 +170,6 @@ Modal Help locks background page scrolling. Its header stays visible while its b
 ## App information and responsive layout
 
 - Help ends with **About this app**: version, MIT license, UTC build time, the app license and the bundled TinyCLIP, Transformers.js and ONNX Runtime Web license texts. The app version does not appear in the header.
-- Above 700px, show the local-processing badge, drop instructions and footer with version, license and GitHub link. Keep image and folder selection, the mobile file picker fallback and the privacy note available without drag and drop.
+- Immediately before **About this app**, show **AI processing & privacy** in Help without another disclosure. Show local processing, offline use, feature reuse, model and runtime here rather than below results.
+- Above 700px, show the local-processing badge, drop instructions and footer with version, license and GitHub link. Keep image and folder selection and the mobile file picker fallback available without drag and drop.
 - Above 600px, show setup and results together. At 600px and below, switch to Results after sorting. Confirming **Sort different images** after ZIP export returns to image selection. Canceling keeps the results and files.

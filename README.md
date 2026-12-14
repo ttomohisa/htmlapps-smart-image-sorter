@@ -218,7 +218,7 @@ bbf8426b0e548881dcfd9257030dd6139fceeeb4808994968b882ecc3ada291f
 
 ## Privacy and runtime network protection
 
-The generated standalone HTML is designed to keep user images on the device.
+Open **?** and scroll to **AI processing & privacy** to check the model and runtime.
 
 - Selected images are not uploaded by the app.
 - The AI model and required browser runtime are embedded into the release HTML.

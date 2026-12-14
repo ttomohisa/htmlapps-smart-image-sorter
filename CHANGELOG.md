@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Move AI processing, model and privacy information from below the results into Help, just above About this app.
+- Simplify category and result controls while retaining the outer cards, selection marks, form fields and warnings. Keep category filters clear of the toolbar on long lists.
 - Center the check marks in completed step headings and the success, review and warning icons in the results banner.
 - Preserve recoverable drafts with zero or one category, manual review flags during partial restores, and the previous backup when resuming an unchanged autosave.
 - Keep failed images available until retry can start and disable the mobile file fallback while sorting.

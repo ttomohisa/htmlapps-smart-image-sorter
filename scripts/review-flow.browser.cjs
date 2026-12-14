@@ -76,6 +76,14 @@ async function run(browser,language,width,height){
     assert.equal((await counts())[food],0);
     assert.ok(await el('.prediction-label').first().innerText());
     await checkResultMarks(page,'review');
+    // A sticky filter column must clear the bulk actions even after Undo appears.
+    const filtersClear=await page.locator('.result-sidebar').evaluate(sidebar=>{
+      const bar=document.querySelector('.bulk-toolbar');
+      const filters=getComputedStyle(sidebar),actions=getComputedStyle(bar);
+      return filters.position!=='sticky'||actions.position!=='sticky'||
+        parseFloat(filters.top)>=parseFloat(actions.top)+bar.getBoundingClientRect().height;
+    });
+    assert.ok(filtersClear,key+' category filters are not covered by the bulk toolbar');
     await shot('grid');
     await el('#resultSearchInput').fill('pick-');
     await click('#singleReviewButton');await el('#singleReviewDialog').waitFor();

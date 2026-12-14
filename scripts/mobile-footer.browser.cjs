@@ -26,6 +26,17 @@ async function main(){
  if(cfg.slug==='markdown-preview-lab')assert.equal(await page.locator('.mobile-view-switch').isVisible(),width<=720,label+': workflow switch');
  if(cfg.slug==='smart-image-sorter')assert.equal(await page.locator('.mobile-bottom-bar').isVisible(),width<=600,label+': existing navigation breakpoint');
  await page.locator('#helpButton').click();
+ const privacy=language==='ja'?'AI処理とプライバシーについて':'AI processing & privacy';
+ const help=page.locator('#helpDialog');
+ assert.equal(await page.locator('main').getByText(privacy,{exact:true}).count(),0,label+': no separate privacy panel');
+ assert.ok(await help.getByRole('heading',{name:privacy,exact:true}).isVisible(),label+': privacy heading in Help');
+ assert.match(await help.locator('[data-i18n="helpPrivacyBody"]').innerText(),language==='ja'?/送信しません/:/not uploaded/);
+ assert.match(await help.locator('#modelDetail').innerText(),/TinyCLIP/);
+ const runtime=help.locator('#runtimeDetail');
+ assert.equal(await runtime.innerText(),language==='ja'?'未読み込み':'Not loaded',label+': localized runtime before sorting');
+ await runtime.scrollIntoViewIfNeeded();
+ assert.ok(await runtime.isVisible(),label+': runtime visible without expanding About');
+ assert.ok(await help.locator('.dialog-body').evaluate(el=>el.scrollWidth<=el.clientWidth),label+': Help width');
  await page.locator('.build-details > summary').click();
  assert.equal(await page.locator('#buildVersion').textContent(),(await page.locator('#footerVersion').textContent()).slice(1));
  assert.match(await page.locator('#builtAt').textContent(),/^\d{4}-\d\d-\d\d \d\d:\d\d UTC$/);
