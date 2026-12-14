@@ -21,11 +21,11 @@ GitHub Pagesから最初のHTMLを読み込んだ後、画像処理はブラウ�
 
 ### 日本語 UI
 
-![Smart Image Sorterの日本語画面。仕分け結果と要確認フローを表示](assets/screenshot-ja.png)
+![Smart Image Sorterの日本語画面。画像の選択とカテゴリ設定](assets/screenshot-ja.png)
 
 ### English UI
 
-![Smart Image Sorter English UI showing sorting results and the needs-review flow](assets/screenshot-en.png)
+![Smart Image Sorter English UI showing image selection and category settings](assets/screenshot-en.png)
 
 ## 主な機能
 
@@ -109,7 +109,7 @@ ZIPのチェックサムは画像ファイルのストリームから段階的�
 
 ## GitHub Release
 
-PR #11で **v1.0.6** のリリースを準備しています。`main` にマージすると、**Publish versioned GitHub Release** がビルド・検証を行い、タグ `v1.0.6` とGitHub Releaseを作成します。配布物は単一HTML、同じHTMLと説明書・ライセンス等をまとめたZIP、SHA-256チェックサムの3点です。PRブランチではリリースせず、既存のReleaseは上書きしません。失敗時は `main` から手動再実行できます。
+[v1.0.6](https://github.com/ttomohisa/htmlapps-smart-image-sorter/releases/tag/v1.0.6) では、単一HTML、同じHTMLと説明書・ライセンスをまとめたZIP、SHA-256チェックサムを配布しています。GitHub Pagesには、その後の変更が反映されることがあります。リリース用ワークフローは既存のReleaseを上書きせず、PRブランチからは公開しません。
 
 マージ前の候補版は、**Validate standalone HTML** のActions成果物 `smart-image-sorter-release-candidate-...` から確認できます。リポジトリ直下の古い `smart-image-sorter.html` は今回のリリース配布物ではありません。最新のソースとモデルを組み込んだ生成結果 `dist/index.html`、またはGitHub ReleaseのHTMLを使用してください。
 
@@ -181,6 +181,7 @@ Pagesがまだ有効でない場合は、ビルド自体は成功し、Workflow 
 ├─ schemas/app-config.schema.json
 ├─ assets/
 │  ├─ favicon.svg
+│  ├─ screenshot.png
 │  ├─ screenshot-en.png
 │  └─ screenshot-ja.png
 ├─ data/

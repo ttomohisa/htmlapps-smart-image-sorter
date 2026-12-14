@@ -13,7 +13,7 @@ test('release is the declared patch version with a dated changelog',()=>{
   assert.equal(version,'1.0.6');
   assert.match(read('CHANGELOG.md'), /## 1\.0\.6 - 2026-11-11/);
   assert.ok(fs.existsSync(path.join(root,'docs/releases',tag+'.md')));
-  assert.match(read('src/index.template.html'), /id="versionBadge">v1\.0\.6/);
+  assert.match(read('src/index.template.html'), /id="buildVersion">1\.0\.6/);
   assert.match(read('src/index.template.html'), /id="footerVersion">v1\.0\.6/);
   for(const name of ['build-standalone.yml','deploy-pages.yml','preview.yml']){
     assert.match(read('.github/workflows/'+name), /v1\\\.0\\\.6/);

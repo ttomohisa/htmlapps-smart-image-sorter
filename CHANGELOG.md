@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Simplify the bilingual header and image picker. Move version, build time and license details into Help, with a desktop footer linking to GitHub.
+- Keep results accessible at 601–700px, return to image selection after confirming a new batch, and preserve keyboard focus and file chooser behavior.
+
 ## 1.0.6 - 2026-11-11
 
 - Preserve previous autosave before starting an unrelated batch; detect cross-tab changes and stop stale overwrites without silently losing work.

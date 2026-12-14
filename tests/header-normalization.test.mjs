@@ -54,9 +54,13 @@ for (const target of targets) {
     assert.match(html, /\.brand-mark svg\{width:100%;height:100%\}/);
   });
 
-  test(`${target}: three-part header version matches app metadata`, () => {
+  test(`${target}: version belongs in Help and the footer, not the app heading`, () => {
     assert.match(config.version, /^\d+\.\d+\.\d+$/);
-    assert.equal(html.match(/class="(?:version-badge|version)"[^>]*>([^<]+)/)?.[1], `v${config.version}`);
+    const header = html.match(/<header[^>]*>([\s\S]*?)<\/header>/)[1];
+    assert.match(header, /<h1 [^>]*>Smart Image Sorter<\/h1>/);
+    assert.doesNotMatch(header, /versionBadge|v\d+\.\d+\.\d+/);
+    assert.equal(html.match(/id="footerVersion">([^<]+)/)?.[1], 'v' + config.version);
+    assert.ok(html.includes('id="buildVersion"'));
     if (popup) assert.ok(html.includes(`app:'Pop-up Face Check-in',version:'${config.version}'`), 'history export app version matches');
     if (!video && !popup && !target.startsWith('src/')) {
       const start = html.search(/const APP_CONFIG\s*=/);

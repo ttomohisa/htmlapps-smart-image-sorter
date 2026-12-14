@@ -97,11 +97,8 @@ test('Help allocates its fixed header and shrinking scroll body within the viewp
   assert.match(rule('.dialog-body'), /overflow\s*:\s*auto/);
   assert.match(rule('#helpDialog[open]'), /max-height\s*:\s*85dvh/);
 });
-test('narrow title and version can wrap without hiding the version or shrinking header actions', () => {
-  assert.doesNotMatch(rule('.version-badge'), /display\s*:\s*none/);
-  assert.match(rule('.brand-name'), /flex-wrap\s*:\s*wrap/);
+test('narrow app title wraps without shrinking header actions', () => {
   assert.match(rule('.brand-name'), /white-space\s*:\s*normal/);
-  assert.match(rule('.version-badge'), /flex\s*:\s*0 0 auto/);
   assert.match(rule('.header-actions'), /flex-shrink\s*:\s*0/);
 });
 test('Help omits implementation commentary and retains user instructions', () => {

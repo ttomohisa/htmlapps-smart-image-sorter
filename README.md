@@ -23,11 +23,11 @@ GitHub Pages serves the initial HTML. After it loads, image processing runs loca
 
 ### English UI
 
-![Smart Image Sorter English UI showing sorting results and the needs-review flow](assets/screenshot-en.png)
+![Smart Image Sorter English UI showing image selection and category settings](assets/screenshot-en.png)
 
 ### 日本語 UI
 
-![Smart Image Sorter Japanese UI showing sorting results and the needs-review flow](assets/screenshot-ja.png)
+![Smart Image Sorter Japanese UI showing image selection and category settings](assets/screenshot-ja.png)
 
 ## Features
 
@@ -112,7 +112,7 @@ Restore reads existing schema-v1 work JSON from raw file metadata, including leg
 
 ## Releases
 
-Version **v1.0.6** is prepared by PR #11. After merging into `main`, the **Publish versioned GitHub Release** workflow validates the app, rebuilds `dist/index.html` from the tracked source and bundled assets, and publishes a tag `v1.0.6` with three downloads: the standalone HTML, a ZIP containing that same HTML with licensing/docs/assets, and `SHA256SUMS.txt`. It does not release on PR branches and does not overwrite existing releases. The workflow can also be re-run manually on `main` if it fails.
+[v1.0.6](https://github.com/ttomohisa/htmlapps-smart-image-sorter/releases/tag/v1.0.6) includes the standalone HTML, a ZIP with the same HTML, licenses and documentation, and SHA-256 checksums. GitHub Pages can include newer changes. The release workflow skips an existing release and does not publish from PR branches.
 
 For a pre-merge download, use the GitHub Actions **Validate standalone HTML** run's `smart-image-sorter-release-candidate-...` artifact. The historical checked-in repository-root `smart-image-sorter.html` is **not** the release artifact. Always use the generated `dist/index.html` or the versioned GitHub Release HTML, which include the current source and embedded model.
 

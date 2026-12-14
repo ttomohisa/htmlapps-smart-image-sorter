@@ -2,7 +2,7 @@
 
 ## Release
 
-- Version: **1.0.5**
+- Version: **1.0.6**
 - Distribution: single standalone HTML
 - Primary UI languages: Japanese / English
 - Maximum images per batch: 500
@@ -17,7 +17,7 @@
 5. Correct individual or selected images.
 6. Download original image bytes grouped into category folders inside one ZIP.
 
-On mobile, the bottom navigation exposes **Images / Categories / Results**. Images and Categories scroll to the top edge of the corresponding card with a header offset so the card boundary remains visible.
+At widths up to 600px, the bottom navigation exposes **Images / Categories / Results**. Images and Categories scroll to the top edge of the corresponding card with a header offset so the card boundary remains visible.
 
 ## Release runtime
 
@@ -154,10 +154,12 @@ Normal builds do not use Python, uv, the full TinyCLIP model, or tokenizer asset
 
 ## Responsive Help
 
-Modal Help locks background page scrolling. Its header stays visible while its body scrolls within the desktop or mobile bottom-sheet bounds. Closing Help restores page scrolling and the existing opener focus. Narrow headers wrap the title/version instead of hiding the version; language and Help actions remain available.
+Modal Help locks background page scrolling. Its header stays visible while its body scrolls within the desktop or mobile bottom-sheet bounds. Closing Help restores page scrolling and the existing opener focus. The app name is the only page heading at level one. It wraps in narrow headers; language and Help actions remain available.
 
 - After bulk changes or a download closes More, keyboard focus returns to the available Select visible button or More summary only when the completed action still owns focus; newer dialogs and other focused controls are preserved, and the bulk destination accessible name follows JA/EN.
 
-## Smartphone informational footer
+## App information and responsive layout
 
-Hide only the informational footer at the existing smartphone layout query `(max-width:700px)`; preserve desktop visibility and functional controls. Keep the existing populated lower version span at the very end of Help, visible on mobile as before; preserve the header version and model/runtime behavior.
+- Help ends with **About this app**: version, MIT license, UTC build time, full app license and third-party license details. The app version does not appear in the header.
+- Above 700px, show the local-processing badge, drop instructions and footer with version, license and GitHub link. Keep image and folder selection, the mobile file picker fallback and the privacy note available without drag and drop.
+- Above 600px, show setup and results together. At 600px and below, switch to Results after sorting. Confirming **Sort other images** after ZIP export returns to image selection. Canceling keeps the results and files.

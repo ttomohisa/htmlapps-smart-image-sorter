@@ -1,4 +1,25 @@
-const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const source=fs.readFileSync(path.join(__dirname,'../src/index.template.html'),'utf8');
-test('main informational footer hides in existing smartphone layouts',()=>assert.ok(source.includes("@media (max-width:700px) { body > footer { display: none; } }")));
-test('existing lower version is final Help metadata',()=>{const help=source.match(/<dialog id="helpDialog"[^>]*>([\s\S]*?)<\/dialog>/)[1];const version=JSON.parse(fs.readFileSync(path.join(__dirname,'../app.config.json'),'utf8')).version;assert.ok(help.endsWith(`<p class="dialog-note">Smart Image Sorter · <span id="footerVersion">v${version}</span></p></div>`));assert.equal((source.match(/id="footerVersion"/g)||[]).length,1);assert.doesNotMatch(source.match(/<footer>(.*?)<\/footer>/)[1],/footerVersion/);});
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+const html = read('src/index.template.html');
+const config = JSON.parse(read('app.config.json'));
+
+test('footer links to this app and shows the app license and version', () => {
+  const footer = html.match(/<footer>([\s\S]*?)<\/footer>/)[1];
+  assert.ok(footer.includes('id="footerVersion">v' + config.version));
+  assert.match(footer, /MIT License/);
+  assert.ok(footer.includes('href="https://github.com/' + config.repository.owner + '/' + config.repository.name + '"'));
+});
+
+test('Help ends with expandable build and license information on all screens', () => {
+  const help = html.match(/<dialog id="helpDialog"[^>]*>([\s\S]*?)<\/dialog>/)[1];
+  const info = help.match(/<details class="build-details">([\s\S]*?)<\/details>\s*<\/div>\s*$/)?.[1];
+  assert.ok(info);
+  assert.match(info, /<svg class="about-icon"/);
+  assert.ok(info.includes('id="buildVersion">' + config.version));
+  assert.match(info, /id="builtAt"/);
+  assert.ok(info.includes(read('LICENSE').trim()));
+  assert.match(html, /BUILD_MANIFEST\.builtAtUtc/);
+});

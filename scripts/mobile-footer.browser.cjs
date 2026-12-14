@@ -2,11 +2,11 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
-const cfg={"slug": "smart-image-sorter", "bp": 700, "end": "#footerVersion", "badge": "localBadge", "header": ".dialog-header", "close": "#closeHelpButton"};
+const cfg={"slug": "smart-image-sorter", "bp": 700, "end": "[data-i18n=thirdPartyTitle]", "badge": "localBadge", "header": ".dialog-header", "close": "#closeHelpButton"};
 const evidence=path.resolve('test-results/mobile-footer');
 async function main(){
- fs.mkdirSync(evidence,{recursive:true});const browser=await chromium.launch();
- try{for(const language of ['ja','en'])for(const [width,height,touch]of [[1360,900,false],[cfg.bp+1,568,false],[cfg.bp,568,false],[320,568,false],[393,252,false],...(cfg.slug==='presentation-remote'?[[900,500,false]]:[])]){
+ fs.mkdirSync(evidence,{recursive:true});const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+ try{for(const language of ['ja','en'])for(const [width,height,touch]of [[1360,900,false],[cfg.bp+1,568,false],[cfg.bp,568,false],[601,568,false],[600,568,false],[320,568,true],[393,252,false],...(cfg.slug==='presentation-remote'?[[900,500,false]]:[])]){
  const context=await browser.newContext({viewport:{width,height},locale:language,reducedMotion:'reduce',hasTouch:touch});
  const page=await context.newPage(),errors=[],requests=[],label=`${language}-${width}x${height}${touch?'-coarse':''}`;
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});
@@ -17,11 +17,23 @@ async function main(){
  const badge=page.locator('[data-i18n="'+cfg.badge+'"]');
  assert.equal((await badge.textContent()).trim(),cfg.slug==='presentation-remote'?(language==='ja'?'資料はアップロードしません':'The deck is not uploaded'):(language==='ja'?'完全ローカル処理':'Fully local processing'));
  const phone=width<=cfg.bp||(cfg.slug==='presentation-remote'&&width>height&&height<=560&&width<=1000);
+ assert.ok(await page.locator('h1').evaluate(el=>el.scrollHeight<=el.clientHeight && el.scrollWidth<=el.clientWidth),label+': title fits');
+ assert.equal(await badge.isVisible(),!phone,label+': local processing badge');
+ assert.equal(await page.locator('[data-i18n="dropTitle"]').isVisible(),!phone,label+': drop instructions');
+ assert.equal(await page.locator('[data-mobile-page="results"]').isVisible(),width>600,label+': results without navigation');
  assert.equal(await page.locator('body > footer').isVisible(),!phone,label+': footer');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),label+': page width');
  if(cfg.slug==='markdown-preview-lab')assert.equal(await page.locator('.mobile-view-switch').isVisible(),width<=720,label+': workflow switch');
  if(cfg.slug==='smart-image-sorter')assert.equal(await page.locator('.mobile-bottom-bar').isVisible(),width<=600,label+': existing navigation breakpoint');
  await page.locator('#helpButton').click();
+ await page.locator('.build-details > summary').click();
+ assert.equal(await page.locator('#buildVersion').textContent(),(await page.locator('#footerVersion').textContent()).slice(1));
+ assert.match(await page.locator('#builtAt').textContent(),/^\d{4}-\d\d-\d\d \d\d:\d\d UTC$/);
+ await page.locator('#builtAt').scrollIntoViewIfNeeded();
+ assert.ok(await page.locator('#builtAt').evaluate(el=>{
+   const body=el.closest('.dialog-body').getBoundingClientRect(), row=el.getBoundingClientRect();
+   return row.top>=body.top-1 && row.bottom<=body.bottom+1;
+ }),label+': build time reachable');
  await page.locator('#helpDialog .dialog-body').evaluate(el=>{el.scrollTop=el.scrollHeight;});
  const bounds=await page.locator(cfg.end).evaluate(el=>{const range=document.createRange(),t=el.firstChild;range.setStart(t,t.textContent.length-1);range.setEnd(t,t.textContent.length);const r=range.getBoundingClientRect();let top=0,bottom=innerHeight;for(let p=el.parentElement;p;p=p.parentElement){const s=getComputedStyle(p);if(/auto|scroll|hidden|clip/.test(s.overflowY)){const b=p.getBoundingClientRect();top=Math.max(top,b.top);bottom=Math.min(bottom,b.bottom);}}return{top:r.top,bottom:r.bottom,clipTop:top,clipBottom:bottom};});
  assert.ok(bounds.top>=bounds.clipTop-1&&bounds.bottom<=bounds.clipBottom+1,label+': Help end reachable '+JSON.stringify(bounds));
