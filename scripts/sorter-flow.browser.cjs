@@ -15,12 +15,19 @@ async function check(browser, width, language) {
   const mobile = width <= 600;
   const results = el('[data-mobile-page="results"]');
   assert.equal(await results.isVisible(), !mobile);
+  assert.equal(await el('#categoryCount').innerText(), '8');
+  assert.equal(await el('#classifyButton').isDisabled(), true);
+  assert.equal(await el('.classify-hint').isVisible(), true);
+  assert.equal(await el('#runtimeLine').isVisible(), false);
+  assert.equal(await el('.workflow-number').count(), 3);
+  assert.equal(await el('.section-title .workflow-number').count(), 3);
   for (const key of ['Enter','Space']) {
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), el('#chooseFolderButton').press(key)]);
     assert.equal(await chooser.element().getAttribute('id'), 'folderInput');
   }
   const chips = el('#categoryList input');
   await chips.first().press('Space');
+  assert.equal(await el('#categoryCount').innerText(), '7');
   assert.equal(await chips.first().evaluate(input => !input.checked && input === document.activeElement), true);
   await page.keyboard.press('Tab');
   assert.equal(await chips.nth(1).evaluate(input => input === document.activeElement), true);
@@ -33,9 +40,38 @@ async function check(browser, width, language) {
   });
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), el('#chooseImagesButton').click()]);
   await chooser.setFiles({name:'square.png',mimeType:'image/png',buffer:Buffer.from(data,'base64')});
+  assert.equal(await el('.classify-hint').isVisible(), false);
+  assert.equal(await el('#workflowStepImages').evaluate(node => node.classList.contains('is-complete')), true);
+  if (width === 320 || width === 1348) {
+    // Selecting an extra category still counts after collapsing the disclosure.
+    for (let i = 1; i < 7; i++) await chips.nth(i).press('Space');
+    assert.equal(await el('#categoryCount').innerText(), '1');
+    assert.ok(await el('#classifyButton').isDisabled());
+    assert.ok(await el('.classify-hint').isVisible());
+    await el('#categoryMoreSummary').click();
+    await el('#moreCategoryList input').first().press('Space');
+    await el('#categoryMoreSummary').click();
+    assert.equal(await el('#categoryCount').innerText(), '2');
+    assert.ok(await el('#classifyButton').isEnabled());
+    assert.equal(await el('.classify-hint').isVisible(), false);
+  }
   await el('#classifyButton').click();
   await el('#zipButton:enabled').waitFor({timeout:60000});
   assert.ok(await results.isVisible());
+  if (width <= 700) {
+    const toggle = el('.mobile-card-toggle').first();
+    await toggle.click();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+    await el('.alternate-matches > summary').first().click();
+    for (const selector of ['.mobile-card-toggle', '.mobile-card-details .select', '.alternate-matches > summary', '.quick-move button']) {
+      const hit = el(selector).first();
+      assert.ok(await hit.evaluate(node => parseFloat(getComputedStyle(node).fontSize) >= 11 && node.getBoundingClientRect().height >= 36), selector);
+    }
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await el('.quick-move button').first().click();
+    assert.equal(await el('#sortingChangedCount').textContent(), '1');
+    await toggle.click();
+  }
   const [download] = await Promise.all([page.waitForEvent('download'),el('#zipButton').click()]);
   assert.equal(await download.failure(), null);
   await el('#sortOtherImagesButton').click();

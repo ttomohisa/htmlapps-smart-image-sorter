@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Put the live progress indicators in the section headings, simplify category selection and sorting controls, and enlarge mobile review actions.
 - Simplify the bilingual header and image picker. Move version, build time and license details into Help, with a desktop footer linking to GitHub.
 - Keep results accessible at 601–700px, return to image selection after confirming a new batch, and preserve keyboard focus and file chooser behavior.
 

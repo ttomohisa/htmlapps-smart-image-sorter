@@ -17,6 +17,8 @@
 5. Correct individual or selected images.
 6. Download original image bytes grouped into category folders inside one ZIP.
 
+The three section headings carry the progress markers. Image and category counts are shown next to their respective headings. Check marks distinguish selected categories without relying on color, including when selecting from More categories.
+
 At widths up to 600px, the bottom navigation exposes **Images / Categories / Results**. Images and Categories scroll to the top edge of the corresponding card with a header offset so the card boundary remains visible.
 
 ## Release runtime
