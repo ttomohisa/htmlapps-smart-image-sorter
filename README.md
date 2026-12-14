@@ -7,7 +7,7 @@
 
 [日本語版 README](README.ja.md)
 
-Smart Image Sorter is a single-HTML browser app for sorting batches of images with local AI. It classifies up to 500 images into predefined categories, lets you review uncertain results, and downloads the original files grouped into category ZIP folders.
+Smart Image Sorter is a single-HTML browser app for sorting batches of images with local AI. It classifies up to 500 images into predefined categories, lets you review uncertain results, and saves the originals in one ZIP with a folder per category.
 
 Selected images are not uploaded by the app. Classification, review, work-session metadata, and ZIP generation stay on the device.
 
@@ -37,7 +37,7 @@ GitHub Pages serves the initial HTML. After it loads, image processing runs loca
 - **Review only uncertain results** — Images with close or low-scoring candidates are separated into a focused review flow.
 - **Manual and bulk correction** — Move individual images or selected images to another category. Bulk changes require confirmation.
 - **Failure isolation** — A broken or unsupported image does not stop the rest of the batch; failed items can be retried or removed.
-- **Original bytes in category ZIPs** — Images are not recompressed when exported. Filename collisions are resolved safely inside each category folder.
+- **One ZIP with category folders** — Images are not recompressed when exported. Filename collisions are resolved safely inside each category folder.
 - **Autosave and restore** — Choose **Restore previous work**, then reselect the same files to recover saved results and edits.
 - **Single-HTML local runtime** — TinyCLIP vision-only INT8, label embeddings, Transformers.js, and ONNX Runtime Web are embedded into the release HTML.
 - **Japanese / English UI** — Both languages are included in the same file.
@@ -114,6 +114,8 @@ Corrupted or incompatible work JSON is rejected before replacing the open work. 
 
 In **Manage work data**, **Delete current autosave** leaves any recovery backup in place. If a backup exists, **Delete all saved work** clears both. Both actions ask for confirmation.
 
+Confirming **Remove all images** or **Sort different images** clears the current batch and its autosave, not the original files. To resume later or switch to another HTML file or browser, use **Save work JSON** first. Restoring that file requires writable browser storage.
+
 ZIP export calculates checksums incrementally from original image file streams and builds the ZIP from original File/Blob references rather than retaining copied whole-file buffers. The 750 MB size limit still applies, and large exports can be slow or hit device memory limits. Filenames are sanitized while preserving extensions and complete Unicode code points; downloadable Blob URLs remain valid for 60 seconds after download is started.
 
 Different known relative paths are kept as separate images even when filename, size, and timestamp match. Paths and filenames retain case; backslashes in supplied paths are normalized. Repeated selections of the same full identity are deduplicated. Selecting the same file individually and through a folder may produce separate entries because a pathless selection does not prove a folder identity.
@@ -122,7 +124,9 @@ Restore reads existing schema-v1 work JSON from raw file metadata, including leg
 
 ## Releases
 
-[v1.0.6](https://github.com/ttomohisa/htmlapps-smart-image-sorter/releases/tag/v1.0.6) includes the standalone HTML, a ZIP with the same HTML, licenses and documentation, and SHA-256 checksums. GitHub Pages can include newer changes. The release workflow skips an existing release and does not publish from PR branches.
+[GitHub Releases](https://github.com/ttomohisa/htmlapps-smart-image-sorter/releases) lists published downloads: a standalone HTML, a ZIP with that same HTML, documentation and licenses, and `SHA256SUMS.txt`. See the [v1.1.0 release notes](docs/releases/v1.1.0.md) for the changes in this version.
+
+A version bump in `app.config.json` on `main` starts a verified build and publishes the matching tag and release. PRs do not publish releases. GitHub Pages deploys separately and can include newer changes.
 
 For a pre-merge download, use the GitHub Actions **Validate standalone HTML** run's `smart-image-sorter-release-candidate-...` artifact. To test the current source, use the locally generated `index.html` or the matching CI build (`dist/index.html`). The checked-in `smart-image-sorter.html` is historical. A GitHub Release contains only the changes in its tag.
 
@@ -207,7 +211,9 @@ If Pages has not been enabled yet, the build succeeds and the workflow summary e
 ├─ tests/
 ├─ .github/workflows/
 │  ├─ build-standalone.yml
-│  └─ deploy-pages.yml
+│  ├─ deploy-pages.yml
+│  ├─ preview.yml
+│  └─ release.yml
 ├─ setup-and-build.bat
 └─ build-standalone.bat
 ```
@@ -228,7 +234,7 @@ Open **?** and scroll to **AI processing & privacy** to check the model and runt
 - ZIP generation runs locally in the browser.
 - Autosave does not include image bytes.
 
-The hosted demo still requires the initial HTML request. For fully disconnected use, build `index.html`, disconnect the network, and open the file locally. See [VERIFY_OFFLINE.md](VERIFY_OFFLINE.md).
+The hosted demo still requires the initial HTML request. For fully disconnected use, download the release HTML or build `index.html`, then open it locally. See [VERIFY_OFFLINE.md](VERIFY_OFFLINE.md).
 
 ## Limitations
 
@@ -245,7 +251,7 @@ The hosted demo still requires the initial HTML request. For fully disconnected 
 
 | Component | Version / configuration | License | Purpose |
 | --- | --- | --- | --- |
-| TinyCLIP | ViT-8M/16 vision-only INT8 | See upstream model terms | Image embedding |
+| TinyCLIP | ViT-8M/16 vision-only INT8 | MIT (see bundled notices) | Image embedding |
 | @huggingface/transformers | 3.8.1 | Apache-2.0 | Model preprocessing and browser runtime support |
 | onnxruntime-web | 1.22.0-dev.20250409-89f8206ba4 | MIT | ONNX inference |
 

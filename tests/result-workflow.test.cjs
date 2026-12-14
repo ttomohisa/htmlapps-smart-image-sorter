@@ -53,7 +53,7 @@ function harness(extra = {}, names = []) {
     confirmBox:async()=>true,toast:m=>messages.push(m),tr:(key,values={})=>key+JSON.stringify(values),
     renderImageCard:x=>({id:x.id}),renderFailedCard:x=>({id:x.id}),processingErrorText:x=>x.processingError,
     ...extra});
-  const helpers = ['workFilePath','workFileRelativePath','workFileKey','workFileLooseKey','workRecordFile','categoryKeysMatch','isValidWorkSession','restoreScoreList','markWorkSessionConflict','workSessionStorageIsCurrent','clearWorkSessionTracking','restoreMatchingWorkRecords','addFiles','effectiveCategory','matchesResultSearch','matchesResultView','resultViewItems','resetResultSearch','setResultSearch','clearResultSearch','selectionSummary'];
+  const helpers = ['workFilePath','workFileRelativePath','workFileKey','workFileLooseKey','workRecordFile','categoryKeysMatch','isValidWorkSession','restoreScoreList','markWorkSessionConflict','workSessionStorageIsCurrent','storeWorkSession','clearWorkSessionTracking','restoreMatchingWorkRecords','addFiles','effectiveCategory','matchesResultSearch','matchesResultView','resultViewItems','resetResultSearch','setResultSearch','clearResultSearch','selectionSummary'];
   vm.runInContext(`const accepted=/\\.(jpe?g|png|webp|avif)$/i;\n${[...new Set([...helpers,...names])].map(sourceFunction).join('\n')}`,context);
   return {ctx:context,$,messages,elements};
 }
@@ -509,7 +509,7 @@ test('work JSON replacement can be cancelled, and accepted replacement backs up 
     localStorage:{getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)},
     WORK_SESSION_BACKUP_KEY:'backup',WORK_SESSION_STORAGE_KEY:'current',
     confirmBox:async()=>allowed,beginWorkSessionRestore:session=>{restored=session},
-  },['scoreForSession','makeWorkSession','readLocalWorkSession','readWorkSessionBackup','backupWorkSessionBeforeReplace','requestWorkSessionRestore']);
+  },['scoreForSession','makeWorkSession','readLocalWorkSession','readWorkSessionBackup','requestWorkSessionRestore']);
   assert.equal(await h.ctx.requestWorkSessionRestore(incoming),false);
   assert.equal(saved.size,0);
   allowed=true;
@@ -582,7 +582,7 @@ test('malformed work JSON is rejected before replacement or partial mutation',as
   const stored=new Map(),current=classified(a,'original');
   const h=harness({images:[current],localStorage:{getItem:key=>stored.get(key)||null,setItem:(key,val)=>stored.set(key,val)},
     WORK_SESSION_STORAGE_KEY:'live',WORK_SESSION_BACKUP_KEY:'backup',beginWorkSessionRestore:()=>{throw Error('unexpected restore')}},
-    ['scoreForSession','makeWorkSession','readLocalWorkSession','readWorkSessionBackup','backupWorkSessionBeforeReplace','requestWorkSessionRestore']);
+    ['scoreForSession','makeWorkSession','readLocalWorkSession','readWorkSessionBackup','requestWorkSessionRestore']);
   for(const broken of [
     {...legacyRecord(a),scores:[null]},
     {...legacyRecord(a),scores:[{categoryId:'food',prob:Infinity}]},
@@ -1054,7 +1054,7 @@ test('resuming the current autosave keeps a distinct backup; switching and impor
   let restored=null;
   const {ctx}=harness({workSessionKnownRaw:current,beginWorkSessionRestore:s=>{restored=s},
     localStorage:{getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)}
-  },['readLocalWorkSession','readWorkSessionBackup','backupWorkSessionBeforeReplace','requestWorkSessionRestore','writeLocalWorkSession','makeWorkSession','scoreForSession']);
+  },['readLocalWorkSession','readWorkSessionBackup','requestWorkSessionRestore','writeLocalWorkSession','makeWorkSession','scoreForSession']);
   assert.equal(await ctx.requestWorkSessionRestore(ctx.readLocalWorkSession()),true);
   assert.equal(JSON.stringify(restored),current);
   assert.equal(saved.get('backup'),other);
@@ -1093,3 +1093,84 @@ test('deletion never clears a session or backup replaced while the dialog is ope
     assert.equal(storage.getItem(backupKey),changed==='backup'?next:older);
   }
 });
+
+test('removing the only loaded failure keeps unmatched decisions during a partial restore and after reload',()=>{
+  const saved=JSON.stringify({schemaVersion:1,categoryKeys:['food','scenery'],records:[
+    legacyRecord(a,null,{processingError:'decode',scores:null}),legacyRecord(b,'scenery')
+  ]});
+  const backup=JSON.stringify({schemaVersion:1,categoryKeys:['food','scenery'],records:[legacyRecord(plain)]});
+  const storage=new Map([['session',saved],['backup',backup]]);
+  const {ctx}=harness({
+    workSessionPending:JSON.parse(saved),workSessionKnownRaw:saved,workSessionAutosaveOwned:true,
+    localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}
+  },['removeFailedImage','deleteLocalWorkSession','writeLocalWorkSession','makeWorkSession','scoreForSession','readLocalWorkSession']);
+  ctx.addFiles([a]);
+  assert.equal(ctx.images[0].processingError,'decode');
+  ctx.removeFailedImage(ctx.images[0]);
+  assert.equal(ctx.images.length,0);
+  const remaining=ctx.readLocalWorkSession();
+  assert.ok(remaining,'removing a single failed file must not delete the pending session');
+  assert.deepEqual(remaining.records.map(r=>r.path),['album/B/photo.png']);
+  assert.equal(storage.get('backup'),backup);
+  assert.equal(restore(remaining.records,[b]).ctx.images[0].manualCategoryId,'scenery');
+  ctx.addFiles([b]);
+  assert.equal(ctx.images[0].manualCategoryId,'scenery');
+});
+
+test('discarding an unsaved batch never deletes the previous autosave, including after a backup failure',async()=>{
+  const saved=JSON.stringify({schemaVersion:1,categoryKeys:['food','scenery'],records:[legacyRecord(b,'scenery')]});
+  for(const discard of ['clear','remove'])for(const failedWrite of [false,true]){
+    const storage=new Map([['session',saved]]);
+    const {ctx}=harness({
+      images:[entry(a,'broken',{processingError:'decode'})],workSessionKnownRaw:saved,
+      localStorage:{getItem:k=>storage.get(k)??null,setItem:()=>{throw Error('quota')},removeItem:k=>storage.delete(k)}
+    },['clearImages','removeFailedImage','deleteLocalWorkSession','writeLocalWorkSession','makeWorkSession','scoreForSession']);
+    if(failedWrite){ctx.writeLocalWorkSession();assert.equal(ctx.workSessionSaveFailed,true)}
+    if(discard==='clear')await ctx.clearImages();else ctx.removeFailedImage(ctx.images[0]);
+    assert.equal(ctx.images.length,0);
+    assert.equal(storage.get('session'),saved,discard+' must preserve the unrelated autosave');
+  }
+});
+
+// localStorage is atomic for a single key, not for the session and backup together.
+for(const action of ['import','autosave']){
+  for(const failure of ['quota','quota without a backup','session changed','backup changed','backup changed during quota failure']){
+    test(action+' preserves recoverable work on a failed replacement: '+failure,async()=>{
+      const session=f=>JSON.stringify({schemaVersion:1,categoryKeys:['food','scenery'],records:[legacyRecord(f)]});
+      const current=session(a),previous=session(b),other=session(file({name:'other.png',webkitRelativePath:''}));
+      const saved=new Map([['session',current]]);
+      if(failure!=='quota without a backup')saved.set('backup',previous);
+      const originalBackup=saved.get('backup');
+      let restored=false,attempted=false;
+      const localStorage={
+        getItem:k=>saved.get(k)??null,
+        removeItem:k=>saved.delete(k),
+        setItem(k,v){
+          if(k==='session'&&failure.includes('quota')){
+            if(failure==='backup changed during quota failure')saved.set('backup',other);
+            throw Error('QuotaExceededError');
+          }
+          saved.set(k,v);
+          if(k==='backup'&&!attempted){
+            attempted=true;
+            if(failure==='session changed')saved.set('session',other);
+            if(failure==='backup changed')saved.set('backup',other);
+          }
+        }
+      };
+      const {ctx,messages}=harness({localStorage,workSessionKnownRaw:current,console:{warn:noop},
+        images:action==='autosave'?[entry(plain)]:[],beginWorkSessionRestore:()=>{restored=true}
+      },['readLocalWorkSession','requestWorkSessionRestore','writeLocalWorkSession','makeWorkSession','scoreForSession']);
+      if(action==='import')assert.equal(await ctx.requestWorkSessionRestore(JSON.parse(session(plain))),false);
+      else ctx.writeLocalWorkSession();
+      assert.equal(attempted,true);
+      assert.equal(restored,false);
+      assert.equal(ctx.workSessionKnownRaw,current);
+      assert.equal(ctx.workSessionAutosaveOwned,false);
+      assert.equal(saved.get('session'),failure==='session changed'?other:current);
+      assert.equal(saved.get('backup'),failure.startsWith('backup changed')?other:originalBackup);
+      if(!failure.includes('quota'))assert.equal(ctx.workSessionSaveConflict,true);
+      assert.ok(messages.some(m=>/^workSession(BackupFailed|SaveFailed|Conflict)/.test(m)));
+    });
+  }
+}

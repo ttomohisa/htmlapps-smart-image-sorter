@@ -1,7 +1,15 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 - 2026-12-14
 
+- Preserve unmatched decisions after removing a failed image during partial restore. Discarding an unsaved batch no longer deletes the previous autosave.
+- On failed imports and autosaves, roll back the staged backup when possible without overwriting another tab’s detected changes.
+- Explain which autosave is cleared before removing all images or starting another batch.
+- Keep keyboard focus on the updated result checkbox or filter when the grid is rebuilt.
+- Keep both retry and remove actions fully visible on narrow screens.
+- Match the Large Print Tiler header and make the alternate file picker less prominent on phones.
+- Refresh the app icon and the Japanese and English screenshots.
+- Build and publish the version from app.config.json on a main version bump, including verified standalone HTML, ZIP and SHA-256 checksums.
 - Put both alternate pickers below Choose images on phones. Pair the work JSON actions, separate backup recovery from deletion and confirm before clearing the current autosave. Keep newer changes made during the confirmation dialog.
 - Move AI processing, model and privacy information from below the results into Help, just above About this app.
 - Simplify category and result controls while retaining the outer cards, selection marks, form fields and warnings. Keep category filters clear of the toolbar on long lists.

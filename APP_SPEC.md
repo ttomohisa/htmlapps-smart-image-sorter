@@ -2,7 +2,7 @@
 
 ## Release
 
-- Version: **1.0.6**
+- Version: **1.1.0**
 - Distribution: single standalone HTML
 - Primary UI languages: Japanese / English
 - Maximum images per batch: 500
@@ -65,6 +65,7 @@ Focused review:
 - Global counts keep their existing meaning. If hidden review items remain, zero matching reviews must not claim that all review is complete.
 - Select visible adds only classified cards from the currently rendered page. The total selection includes hidden selections and discloses how many are outside the rendered page, including filtered-out items.
 - ZIP/CSV/JSON retain existing whole-batch scope and exclusions; search never changes scores, manual decisions, error state, or original bytes.
+- After toggling a result checkbox or activating a filter with the keyboard, keep focus on its updated counterpart.
 - Search is ephemeral, survives JA/EN switching, resets on batch clear/restore start, and is excluded from autosave/work JSON.
 
 ## Manual and bulk changes
@@ -112,6 +113,10 @@ Image bytes and 512-dimensional image embeddings are not persisted.
 
 Choose **Restore previous work** or **Load work JSON** before reselecting the same files. Resuming an unchanged autosave on an empty page preserves the previous recovery backup. Unranked drafts can store fewer than two categories; sorting still requires at least two. Explicit Needs Review assignments survive category changes during a partial restore. Matching uses relative path where available plus filename, byte size, and last-modified timestamp. Work JSON export/import provides an explicit backup path.
 
+Removing the last loaded failed file during partial restore must keep decisions for files not yet reselected. Discarding a new batch before its first successful autosave must not clear the previous autosave.
+
+A failed import or first autosave should restore the prior backup only if the staged value is still present. This is best-effort: browser storage changes across tabs and keys are not transactional.
+
 In **Manage work data**, pair **Save work JSON** with **Load work JSON**. Show backup recovery only when the backup is valid. Keep deletion separate and ask for confirmation. Cancel deletion if an affected record changes while the dialog is open. Deleting the current autosave keeps the recovery backup. Show **Delete all saved work** only when a backup also needs clearing. Never present the active batch’s own autosave as previous work. During restore, replace the start button with image and folder pickers.
 
 Intake identity uses a structured tuple of known normalized relative path (or no path), case-preserved basename, byte size, and timestamp. Distinct known paths are retained; exact repeated identities are deduplicated. Pathless and folder selections are not silently combined.
@@ -145,6 +150,8 @@ Normal builds do not use Python, uv, the full TinyCLIP model, or tokenizer asset
 
 `main` deployments use `.github/workflows/deploy-pages.yml` to verify the committed release model, fetch pinned browser runtime assets, build `dist/index.html`, verify the standalone artifact, and deploy it with the official GitHub Pages actions.
 
+When a stable `MAJOR.MINOR.PATCH` version increases on `main`, `.github/workflows/release.yml` builds and verifies the corresponding HTML, ZIP and SHA-256 checksums. Only the publish job can create the tag and GitHub Release, and only for the validated main commit. An existing release is never overwritten. Manual recovery is restricted to `main`; a conflicting tag, unfinished draft or failed lookup stops publication.
+
 ## Privacy
 
 - No image upload.
@@ -174,4 +181,4 @@ Modal Help locks background page scrolling. Its header stays visible while its b
 - Help ends with **About this app**: version, MIT license, UTC build time, the app license and the bundled TinyCLIP, Transformers.js and ONNX Runtime Web license texts. The app version does not appear in the header.
 - Immediately before **About this app**, show **AI processing & privacy** in Help without another disclosure. Show local processing, offline use, feature reuse, model and runtime here rather than below results.
 - Above 700px, show the local-processing badge, drop instructions and footer with version, license and GitHub link. On phones, show **Choose images** above **Choose folder** and **Choose files**. Keep the fallback input unrestricted so the system file picker can be used instead of the photo picker.
-- Above 600px, show setup and results together. At 600px and below, switch to Results after sorting. Confirming **Sort different images** after ZIP export returns to image selection. Canceling keeps the results and files.
+- Above 600px, show setup and results together. At 600px and below, switch to Results after sorting. Confirming **Sort different images** after ZIP export returns to image selection. Like **Remove all images**, this clears the current batch and its own autosave, not a previous backup or the original files. Canceling keeps the results and files.

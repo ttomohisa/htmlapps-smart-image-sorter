@@ -7,7 +7,7 @@
 
 [English README](README.md)
 
-Smart Image Sorter は、複数の画像をブラウザ内AIでまとめて仕分けし、迷った画像だけ確認して、元画像のままカテゴリ別ZIPへ保存できる単一HTMLアプリです。
+Smart Image Sorter は、最大500枚の画像をブラウザ内のAIで仕分けするツールです。判定に迷った画像を確認し、元画像をカテゴリ別のフォルダに分けて1つのZIPに保存できます。
 
 選択した画像はアプリからサーバーへアップロードしません。分類・確認・作業状態・ZIP生成は端末内で処理します。
 
@@ -111,6 +111,8 @@ AIデータの読み込み中も、画像やカテゴリを選んだり、ヘル
 
 「作業データの管理」で「現在の自動保存を削除」を選んでも、置き換え前の作業は残ります。退避データがあるときは「置き換え前の作業を復元」や、両方を消す「保存データをすべて削除」も選べます。削除前に確認画面が開きます。
 
+「画像をすべて外す」または「別の画像を仕分ける」を選んで確定すると、この作業の仕分け結果と自動保存を削除します。元の画像ファイルは消えません。後で再開したいときや、別のHTMLやブラウザに切り替えるときは、先に「作業JSONを保存」を選んでください。読み込みには、ブラウザでデータを保存できることと、十分な空き容量が必要です。
+
 ZIPのチェックサムは画像ファイルのストリームから段階的に計算し、元のファイルを丸ごとメモリに複製せずにZIPを構築します。合計750MBの上限は維持しますが、端末によっては大量の画像で時間やメモリを要します。ZIP内の長いファイル名も、拡張子とUnicode文字を保って短縮します。ダウンロード用Blob URLは開始後60秒で解放します。
 
 既知の相対パスが違う画像は、ファイル名・サイズ・更新日時が同じでも別々に保持します。パスとファイル名の大文字・小文字は保持し、パス中のバックスラッシュは区切り文字へ正規化します。同じ識別情報の再選択は重複追加しません。個別選択とフォルダ選択を混在させる場合は、相対パスのない画像と同一とは確認できないため、別の項目になることがあります。
@@ -119,7 +121,9 @@ ZIPのチェックサムは画像ファイルのストリームから段階的�
 
 ## GitHub Release
 
-[v1.0.6](https://github.com/ttomohisa/htmlapps-smart-image-sorter/releases/tag/v1.0.6) では、単一HTML、同じHTMLと説明書・ライセンスをまとめたZIP、SHA-256チェックサムを配布しています。GitHub Pagesには、その後の変更が反映されることがあります。リリース用ワークフローは既存のReleaseを上書きせず、PRブランチからは公開しません。
+[GitHub Releases](https://github.com/ttomohisa/htmlapps-smart-image-sorter/releases) から、公開済みの単一HTML、同じHTMLと説明書・ライセンスをまとめたZIP、確認用の `SHA256SUMS.txt` を入手できます。今回の変更は [v1.1.0のリリースノート](docs/releases/v1.1.0.md) にまとめています。
+
+`main` で `app.config.json` のバージョンが上がると、ビルドと検証の後、そのコミットにタグを付けてGitHub Releaseを公開します。PRからは公開しません。GitHub Pagesは別の処理で更新されるため、配布版より新しい場合があります。
 
 マージ前の候補版は、**Validate standalone HTML** のActions成果物 `smart-image-sorter-release-candidate-...` から確認できます。最新のソースを確認するには、手元で生成した `index.html` または該当コミットのCIで生成した `dist/index.html` を使ってください。リポジトリ直下の `smart-image-sorter.html` は旧版です。GitHub ReleaseのHTMLに含まれるのは、そのタグまでの変更です。
 
@@ -204,7 +208,9 @@ Pagesがまだ有効でない場合は、ビルド自体は成功し、Workflow 
 ├─ tests/
 ├─ .github/workflows/
 │  ├─ build-standalone.yml
-│  └─ deploy-pages.yml
+│  ├─ deploy-pages.yml
+│  ├─ preview.yml
+│  └─ release.yml
 ├─ setup-and-build.bat
 └─ build-standalone.bat
 ```
@@ -225,7 +231,7 @@ bbf8426b0e548881dcfd9257030dd6139fceeeb4808994968b882ecc3ada291f
 - ZIP生成もブラウザ内で行います。
 - 自動保存に画像本体は含みません。
 
-Web版では最初のHTML配信だけ発生します。完全にネットワークを切って使う場合は、`index.html` をビルド後にオフラインで直接開いてください。確認方法は [VERIFY_OFFLINE.md](VERIFY_OFFLINE.md) にあります。
+Web版では最初のHTML配信だけ発生します。オフラインでは、ダウンロードした単一HTMLまたはビルドした `index.html` を直接開いてください。確認方法は [VERIFY_OFFLINE.md](VERIFY_OFFLINE.md) にあります。
 
 ## 制限事項
 
@@ -242,7 +248,7 @@ Web版では最初のHTML配信だけ発生します。完全にネットワー�
 
 | コンポーネント | バージョン / 構成 | ライセンス | 用途 |
 | --- | --- | --- | --- |
-| TinyCLIP | ViT-8M/16 vision-only INT8 | 上流モデルの条件に従う | 画像Embedding生成 |
+| TinyCLIP | ViT-8M/16 vision-only INT8 | MIT（同梱の表記を参照） | 画像Embedding生成 |
 | @huggingface/transformers | 3.8.1 | Apache-2.0 | 前処理・ブラウザ実行補助 |
 | onnxruntime-web | 1.22.0-dev.20250409-89f8206ba4 | MIT | ONNX推論 |
 

@@ -60,7 +60,7 @@ for (const target of targets) {
     assert.match(header, /<h1 [^>]*>Smart Image Sorter<\/h1>/);
     assert.doesNotMatch(header, /versionBadge|v\d+\.\d+\.\d+/);
     assert.equal(html.match(/id="footerVersion">([^<]+)/)?.[1], 'v' + config.version);
-    assert.ok(html.includes('id="buildVersion"'));
+    assert.equal(html.match(/id="buildVersion">([^<]+)/)?.[1], config.version);
     if (popup) assert.ok(html.includes(`app:'Pop-up Face Check-in',version:'${config.version}'`), 'history export app version matches');
     if (!video && !popup && !target.startsWith('src/')) {
       const start = html.search(/const APP_CONFIG\s*=/);

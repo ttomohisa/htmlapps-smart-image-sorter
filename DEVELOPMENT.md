@@ -163,6 +163,13 @@ check-regression-dataset.bat -Strict
 - `main` pushでPages workflowが起動する
 - `assets/screenshot-en.png` / `assets/screenshot-ja.png` が現行UIと一致する
 
+## 9. バージョン更新とGitHub Release
+
+1. `app.config.json` のバージョンを上げ、テンプレートの `buildVersion` と `footerVersion`、画面例、仕様、日英README、オフライン確認手順、CHANGELOG、`docs/releases/v<バージョン>.md` を更新します。ワークフロー内のバージョン変更は不要です。
+2. セットアップ後、PowerShellで `./tools/build-standalone.ps1 -OutputPath ./dist/index.html` を実行し、`node --test tests/release-contract.test.cjs` と `./tools/package-release.ps1` を実行します。PRの **Validate standalone HTML** でも配布候補を検証します。PRではタグやReleaseを作成しません。
+3. `main` でバージョンが上がると **Publish versioned GitHub Release** が自動実行されます。Pagesの公開とは別です。公開後はタグがそのコミットを指すこと、HTML・ZIP・`SHA256SUMS.txt` の3点とチェックサムを確認します。
+4. 途中で失敗した場合は、タグ、公開済みReleaseと下書き、現在の `main` を先に確認します。別コミットのタグや未完了の下書きは上書きしません。元のコミットが引き続き `main` の先頭なら同じ処理を再実行できます。手動実行も `main` 専用で、バージョンの更新有無にかかわらず未公開の版を検証します。
+
 ## Release verification note
 
 Generated HTML verification checks the five template placeholders owned by this project explicitly. Do not use a broad `__[A-Z0-9_]+__` scan against the final standalone HTML; it can flag unrelated double-underscore tokens and does not identify which build placeholder is actually unresolved. The builder itself now fails with the exact placeholder name if one of the five replacements is missing.

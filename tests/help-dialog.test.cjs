@@ -125,11 +125,10 @@ test('all publishing workflows require the Help regression after building', () =
   }
 });
 
-
-test('publishing version guards match app.config.json', () => {
-  const version = JSON.parse(fs.readFileSync(path.join(root, 'app.config.json'), 'utf8')).version;
-  for (const name of ['build-standalone.yml', 'deploy-pages.yml', 'preview.yml']) {
+test('publishing workflows check both version labels against app.config.json in source and built HTML', () => {
+  for (const name of ['build-standalone.yml', 'deploy-pages.yml', 'preview.yml', 'release.yml']) {
     const yaml = fs.readFileSync(path.join(root, '.github/workflows', name), 'utf8');
-    assert.ok(yaml.includes("'v" + version.split('.').join('\\.') + "'"), `${name} release guard must match ${version}`);
+    assert.ok(yaml.includes('node ./tests/header-normalization.test.mjs src/index.template.html dist/index.html'), name);
+    assert.ok(!yaml.includes("$html -notmatch 'v1"), name + ' must not pin the app version');
   }
 });

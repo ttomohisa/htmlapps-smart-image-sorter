@@ -85,6 +85,18 @@ async function run(browser,language,width,height){
     });
     assert.ok(filtersClear,key+' category filters are not covered by the bulk toolbar');
     await shot('grid');
+    // Both controls re-create their DOM nodes. Keyboard focus should stay on the same item.
+    const pick=el('.image-select input').nth(1);
+    for(const checked of [true,false]){
+      await pick.press('Space');
+      assert.equal(await pick.isChecked(),checked);
+      assert.ok(await pick.evaluate(node=>node===document.activeElement),key+' checkbox keeps focus');
+    }
+    for(const chip of [el('#summaryRow .review'),el('#summaryRow button').first()]){
+      await chip.press('Enter');
+      assert.equal(await chip.getAttribute('aria-pressed'),'true');
+      assert.ok(await chip.evaluate(node=>node===document.activeElement),key+' active filter keeps focus');
+    }
     await el('#resultSearchInput').fill('pick-');
     await click('#singleReviewButton');await el('#singleReviewDialog').waitFor();
     await page.keyboard.press('Escape');await focused('#singleReviewButton');
@@ -154,8 +166,15 @@ async function run(browser,language,width,height){
     if(width<=600)await click('[data-mobile-nav="categories"]');
     await click('#classifyButton');await checkResultMarks(page,'warning');
     assert.equal(await el('#sortingFailedCount').innerText(),'1');
+    await click('#resultSearchClearButton');
+    const failedActions=el('.image-card.failed .failed-card-actions button');
+    assert.equal(await failedActions.count(),2);
+    assert.ok(await failedActions.evaluateAll(buttons=>buttons.every(button=>{
+      const card=button.closest('.image-card').getBoundingClientRect(),rect=button.getBoundingClientRect();
+      return rect.width>0&&rect.height>0&&rect.left>=card.left&&rect.right<=card.right&&
+        button.scrollWidth<=button.clientWidth+1;
+    })),key+' retry and remove buttons must fit inside the failed card');
     if(width===1348){
-      await click('#resultSearchClearButton');
       const chips=el('#categoryList input');
       for(let i=1;i<8;i++)await chips.nth(i).press('Space');
       assert.equal(await el('#categoryCount').innerText(),'1');
