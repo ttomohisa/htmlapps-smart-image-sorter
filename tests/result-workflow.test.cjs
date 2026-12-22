@@ -43,7 +43,7 @@ function harness(extra = {}, names = []) {
   const $ = key => {if (!elements.has(key)) elements.set(key,element());return elements.get(key)};
   const context = vm.createContext({assetBundle:{},console,Blob,TextEncoder,Uint8Array,DataView,Date,Math,JSON,Number,Set,Map,Array,Object,String,Boolean,
     $,$$:()=>[],document:{createElement:element},CSS:{escape:x=>x},requestAnimationFrame:fn=>fn(),setTimeout:fn=>fn(),clearTimeout:noop,
-    images:[],categories:[{id:'food',label:'Food'},{id:'scenery',label:'Scenery'}],filter:'all',resultSearchQuery:'',visibleLimit:60,lastReviewJumpId:null,resultViewGeneration:0,lastBulkEdit:null,
+    images:[],categories:[{id:'food',label:'Food'},{id:'scenery',label:'Scenery'}],filter:'all',resultSearchQuery:'',visibleLimit:60,lastReviewJumpId:null,resultViewGeneration:0,editHistory:[],EDIT_HISTORY_LIMIT:100,selectionAnchorId:null,ZIP_PART_BYTES:750*1024*1024,zipSavedParts:new Set(),zipSavedKey:'',CUSTOM_CATEGORY_LIMIT:10,MAX_WORKERS:4,LARGE_IMAGE_BYTES:16*1024*1024,
     selectedImageIds:new Set(),mobileExpandedImageIds:new Set(),classificationDirty:false,classificationGeneration:0,classificationRunning:false,classificationCancelRequested:false,zipBuilding:false,textEmbeddingCache:null,textEmbeddingCacheKey:'',
     workSessionPending:null,workSessionRestoredIds:new Set(),workSessionRestoredRecordIndexes:new Set(),workSessionAmbiguousCount:0,workSessionAutosaveSuppressed:false,workSessionSaveFailed:false,workSessionSaveTimer:null,workSessionKnownRaw:null,workSessionAutosaveOwned:false,workSessionSaveConflict:false,WORK_SESSION_MAX_RECORDS:5000,WORK_SESSION_STORAGE_KEY:'session',WORK_SESSION_BACKUP_KEY:'backup',localStorage:{getItem:()=>null,setItem:noop,removeItem:noop},
     WORK_SESSION_SCHEMA_VERSION:1,APP_CONFIG:{version:'1.0.0'},URL:{createObjectURL:()=>`blob:${Math.random()}`,revokeObjectURL:noop},
@@ -53,7 +53,7 @@ function harness(extra = {}, names = []) {
     confirmBox:async()=>true,toast:m=>messages.push(m),tr:(key,values={})=>key+JSON.stringify(values),
     renderImageCard:x=>({id:x.id}),renderFailedCard:x=>({id:x.id}),processingErrorText:x=>x.processingError,
     ...extra});
-  const helpers = ['workFilePath','workFileRelativePath','workFileKey','workFileLooseKey','workRecordFile','categoryKeysMatch','isValidWorkSession','restoreScoreList','markWorkSessionConflict','workSessionStorageIsCurrent','storeWorkSession','clearWorkSessionTracking','restoreMatchingWorkRecords','addFiles','effectiveCategory','matchesResultSearch','matchesResultView','resultViewItems','resetResultSearch','setResultSearch','clearResultSearch','selectionSummary'];
+  const helpers = ['workFilePath','workFileRelativePath','workFileKey','workFileLooseKey','workRecordFile','categoryKeysMatch','isValidWorkSession','restoreScoreList','markWorkSessionConflict','workSessionStorageIsCurrent','storeWorkSession','clearWorkSessionTracking','restoreMatchingWorkRecords','addFiles','effectiveCategory','matchesResultSearch','matchesResultView','resultViewItems','resetResultSearch','setResultSearch','clearResultSearch','selectionSummary','customCategoryDefs','customCategoryToDef','customCategoryRecord','isValidCustomCategory','isManualDestination','manualCountForCategory','toggleSelection','recordEdits','formatBytes','zipName','reserveUniqueZipPath','zipPlan','updateZipUi','applyRanking','createEta','remainingTimeText'];
   vm.runInContext(`const accepted=/\\.(jpe?g|png|webp|avif)$/i;\n${[...new Set([...helpers,...names])].map(sourceFunction).join('\n')}`,context);
   return {ctx:context,$,messages,elements};
 }
@@ -184,7 +184,7 @@ test('ZIP preserves whole-batch original bytes and collision names regardless of
   const before=Buffer.from(await downloads[0].blob.arrayBuffer()),after=Buffer.from(await downloads[1].blob.arrayBuffer());assert.deepEqual(after,before);
   let offset=0;const entries=[];while(before.readUInt32LE(offset)===0x04034b50){const bytes=before.readUInt32LE(offset+18),nameLength=before.readUInt16LE(offset+26),extraLength=before.readUInt16LE(offset+28),from=offset+30+nameLength+extraLength;entries.push({name:before.subarray(offset+30,offset+30+nameLength).toString(),bytes:before.subarray(from,from+bytes)});offset=from+bytes}
   assert.deepEqual(entries.map(x=>x.name),['food/photo.png','food/photo_2.png']);assert.deepEqual(entries[0].bytes,Buffer.from(firstBytes));assert.deepEqual(entries[1].bytes,Buffer.from(secondBytes));
-  images[0].file.size=750*1024*1024;await h.ctx.saveZip();assert.equal(downloads.length,2);assert.ok(h.messages.some(m=>m.startsWith('zipTooLarge')));
+  images[0].file.size=750*1024*1024+1;await h.ctx.saveZip();assert.equal(downloads.length,2);assert.ok(h.messages.some(m=>m.startsWith('zipTooLarge')));
 });
 test('CSV and JSON downloads keep all statuses even when no result matches search',async()=>{
   const downloads=[];const h=harness({images:mixed(),downloadBlob:(blob,name)=>downloads.push({blob,name})},['exportRows','csvEscape','saveCsv','saveJson']);
@@ -714,7 +714,7 @@ test('bfcache pagehide keeps object URLs for restored pages',()=>{
 test('embedded asset decoding retains retry source until successful runtime load',()=>{
   assert.match(html,/const stored=b64Bytes\(asset\.base64\);/);
   assert.doesNotMatch(sourceFunction('inflate'),/asset\.base64=''/);
-  const model=sourceFunction('loadModels');
+  const model=sourceFunction('loadModelInThread');
   assert.ok(model.indexOf("StandaloneAssets.release('runtime','transformers')")>model.indexOf("modelRuntime={mode:'vision-split'"));
 });
 
@@ -846,8 +846,8 @@ test('model load retry revokes newly allocated WASM and MJS object URLs after fa
       revokeBlobUrl:url=>{active.delete(url);freed.push(url)},release:noop},
     BUILD_MANIFEST:{runtimeMode:'vision-split',dtype:'q8'},tr:x=>x,updateRuntime:noop,installEmbeddedFetch:async()=>{},performance:{now:()=>0},
     $:()=>({}),currentModelLabel:()=>'',console});
-  vm.runInContext(sourceFunction('loadModels'),ctx);
-  for(let i=0;i<3;i++)await assert.rejects(ctx.loadModels(),/Temporary ONNX init failure/);
+  vm.runInContext(sourceFunction('loadModelInThread'),ctx);
+  for(let i=0;i<3;i++)await assert.rejects(ctx.loadModelInThread(),/Temporary ONNX init failure/);
   assert.equal(next,6);
   assert.deepEqual(Array.from(active),[]);
   assert.equal(freed.length,6);
@@ -928,7 +928,7 @@ for(const id of ['bulkApplyButton','bulkAcceptButton']) {
     assert.equal(JSON.stringify(h.api.makeWorkSession().records),original);assert.equal(h.$('#undoBulkButton').hidden,true);
   });
 }
-test('bulk undo restores the last review filter, selection and cursor, but cannot replace a newer individual edit',async()=>{
+test('undo restores a bulk edit with its review view, then steps back through individual edits before it',async()=>{
   const h=bootApp(),images=mixed().slice(0,2);h.api.setImages(images);h.api.renderResults();h.$('#reviewFocusButton').click();
   h.$('#selectVisibleButton').click();const pending=h.$('#bulkAcceptButton').click();h.$('#confirmOk').click();await pending;
   assert.equal(h.api.getFilter(),'all');h.$('#undoBulkButton').click();
@@ -938,7 +938,11 @@ test('bulk undo restores the last review filter, selection and cursor, but canno
   const card=h.$('#imageGrid').children[1];
   const descendants=x=>[x,...x.children.flatMap(descendants)];
   const select=descendants(card).find(x=>x.tagName==='SELECT');select.value='animal';select.onchange();
-  assert.equal(h.$('#undoBulkButton').hidden,true);h.$('#undoBulkButton').click();assert.equal(images[1].manualCategoryId,'animal');
+  assert.equal(images[1].manualCategoryId,'animal');
+  h.$('#undoBulkButton').click();assert.equal(images[1].manualCategoryId,'food','the individual edit is undone first');
+  assert.equal(h.$('#undoBulkButton').hidden,false);
+  h.$('#undoBulkButton').click();assert.equal(images[1].manualCategoryId,null);
+  assert.equal(h.$('#undoBulkButton').hidden,true);
 });
 test('one-at-a-time review follows search, moves forward, restores prior flags and keeps hidden reviews intact',()=>{
   const images=['yes-a','hidden','yes-b'].map(id=>classified(file({name:id+'.png',webkitRelativePath:''}),id,{
@@ -1174,3 +1178,333 @@ for(const action of ['import','autosave']){
     });
   }
 }
+
+const descendants=x=>[x,...x.children.flatMap(descendants)];
+const cardOf=(h,i)=>h.$('#imageGrid').children[i];
+function loadZip(h) {
+  const start=html.indexOf('const crcTable='),end=html.indexOf('const ACCURACY_TEST_CATEGORIES=',start);
+  vm.runInContext(html.slice(start,end),h.ctx);return h;
+}
+async function zipPaths(blob) {
+  const buf=Buffer.from(await blob.arrayBuffer()),paths=[];let offset=0;
+  while(buf.readUInt32LE(offset)===0x04034b50){
+    const size=buf.readUInt32LE(offset+18),name=buf.readUInt16LE(offset+26),extra=buf.readUInt16LE(offset+28);
+    paths.push(buf.subarray(offset+30,offset+30+name).toString());offset+=30+name+extra+size;
+  }
+  return paths;
+}
+test('a batch over the limit is split into mergeable parts, and edits invalidate downloaded parts',async()=>{
+  const image=id=>classified(file({name:'same.png',size:3,arrayBuffer:async()=>Uint8Array.from([1,2,3]).buffer}),id);
+  const images=[...'abcd'].map(image),downloads=[];images[1].manualCategoryId='__excluded__';
+  const h=loadZip(harness({images,ZIP_PART_BYTES:6,downloadBlob:(blob,name)=>downloads.push({blob,name})}));
+  h.$('#saveComplete').hidden=true;h.ctx.updateZipUi();
+  const parts=()=>h.$('#zipParts').children.slice(1);
+  assert.equal(h.$('#zipButton').hidden,true);assert.equal(parts().length,2);
+  assert.match(h.$('#zipScope').textContent,/"count":3.*zipExcluded\{"count":1\}/);
+  await parts()[0].onclick();
+  assert.equal(h.$('#saveComplete').hidden,true,'clearing the batch must not be offered after the first part');
+  await parts()[1].onclick();
+  assert.equal(h.$('#saveComplete').hidden,false);
+  assert.deepEqual(downloads.map(d=>d.name),['smart-image-sorter-1of2.zip','smart-image-sorter-2of2.zip']);
+  assert.deepEqual([...await zipPaths(downloads[0].blob),...await zipPaths(downloads[1].blob)],['food/same.png','food/same_2.png','food/same_3.png']);
+  assert.match(parts()[0].textContent,/zipPartDone/);
+  images[3].manualCategoryId='scenery';h.ctx.updateZipUi();
+  assert.ok(parts().every(b=>!b.textContent.includes('zipPartDone')));
+});
+test('individual edits can be undone one by one and bring back the image in the review view',()=>{
+  const h=bootApp(),images=['one','two'].map(id=>classified(file({name:id+'.png'}),id,{review:true}));
+  h.api.setImages(images);h.api.renderResults();h.$('#reviewFocusButton').click();
+  const accept=()=>descendants(cardOf(h,0)).find(x=>x.className==='button primary').click();
+  accept();accept();
+  assert.deepEqual(images.map(x=>x.manualCategoryId),['food','food']);assert.equal(h.api.getFilter(),'all');
+  h.$('#undoBulkButton').click();
+  assert.deepEqual(images.map(x=>x.manualCategoryId),['food',null]);assert.equal(h.api.getFilter(),'__review__');
+  const undo=h.$('#toast').children.at(-1);assert.equal(undo.tagName,'BUTTON');undo.click();
+  assert.deepEqual(images.map(x=>x.manualCategoryId),[null,null]);assert.equal(h.$('#undoBulkButton').hidden,true);
+});
+test('removing a category discloses manual decisions, including records waiting for their files',async()=>{
+  const def={key:'food',selected:true},target=element(),asked=[];let answer=false,redrawn=0;
+  const image=classified(a,'a',{manualCategoryId:'food'});
+  const h=harness({images:[image],workSessionPending:{records:[legacyRecord(a),legacyRecord(b)]},workSessionRestoredRecordIndexes:new Set([0]),
+    catalogDescription:()=>'',activeCategoryEntries:noop,applyCategoryChange:async()=>{redrawn++},renderSelectedCategories:noop,
+    confirmBox:async message=>{asked.push(message);return answer}},['renderCategoryChip']);
+  h.ctx.renderCategoryChip(def,target);const box=target.children[0].children[0];
+  box.checked=false;await box.onchange();
+  assert.match(asked[0],/"count":2/);assert.equal(def.selected,true);assert.equal(box.checked,true);assert.equal(image.manualCategoryId,'food');assert.equal(redrawn,0);
+  answer=true;box.checked=false;await box.onchange();
+  assert.equal(def.selected,false);assert.equal(image.manualCategoryId,null);
+  box.checked=true;await box.onchange();assert.equal(asked.length,2,'nothing to confirm when adding a category');
+});
+test('dropped folders keep nested picker paths through both directory APIs and report unreadable files',async()=>{
+  const handleFile=name=>({kind:'file',name,getFile:async()=>file({name,webkitRelativePath:''})});
+  const handleFolder=(name,children)=>({kind:'directory',name,async *values(){yield* children}});
+  const entryFile=name=>({name,file:done=>done(file({name,webkitRelativePath:''}))});
+  const entryFolder=(name,batches)=>({name,isDirectory:true,createReader:()=>({readEntries:done=>done(batches.shift()||[])})});
+  const broken={kind:'file',name:'broken.png',getFile:async()=>{throw new Error('denied')}};
+  for(const [folder,handle,failed] of [
+    [entryFolder('album',[]),handleFolder('album',[handleFile('1.png'),handleFolder('sub',[handleFile('2.png'),handleFile('Thumbs.db'),broken])]),true],
+    [entryFolder('album',[[entryFile('1.png')],[entryFolder('sub',[[entryFile('2.png'),entryFile('Thumbs.db')]])]]),undefined,false]
+  ]){
+    const h=harness({},['readDroppedFolder','addDropped']);
+    await h.ctx.addDropped({items:[
+      {kind:'file',webkitGetAsEntry:()=>folder,getAsFileSystemHandle:handle&&(async()=>handle)},
+      {kind:'file',webkitGetAsEntry:()=>({isFile:true}),getAsFile:()=>plain},{kind:'string'}
+    ]});
+    assert.deepEqual(Array.from(h.ctx.images,x=>h.ctx.workFilePath(x.file)),['photo.png','album/1.png','album/sub/2.png']);
+    assert.equal(h.messages.some(m=>m.startsWith('dropFolderFailed')),failed);
+    assert.ok(h.messages.some(m=>m.startsWith('unsupportedImages')));
+  }
+});
+test('Shift+click extends the selection over the visible cards only',()=>{
+  const h=bootApp(),images=Array.from({length:6},(_,i)=>classified(file({name:(i===2?'other':'pick')+i+'.png'}),'i'+i));
+  h.api.setImages(images);h.api.renderResults();typeSearch(h,'pick');
+  const click=(i,shiftKey,checked=true)=>{const box=descendants(cardOf(h,i)).find(x=>x.type==='checkbox');box.checked=checked;box.onclick({shiftKey});box.onchange()};
+  click(0,false);click(3,true);
+  assert.equal(h.$('#selectionCount').textContent,'4 selected');
+  h.$('#resultSearchClearButton').click();
+  assert.equal(descendants(cardOf(h,2)).find(x=>x.type==='checkbox').checked,false);
+  click(1,true,false);assert.equal(h.$('#selectionCount').textContent,'1 selected','Shift also clears a range');
+});
+test('review shortcuts choose, move and undo without acting on a select or a held key',()=>{
+  const h=bootApp(),images=['one','two','three'].map(id=>classified(file({name:id+'.png'}),id,{review:true,url:id,scores:[{categoryId:'food',prob:.5},{categoryId:'animal',prob:.4}]}));
+  h.api.setImages(images);h.api.renderResults();
+  const press=(key,extra={})=>h.document.dispatch('keydown',{key,target:h.document.body,preventDefault:noop,...extra});
+  const manual=()=>images.map(x=>x.manualCategoryId);
+  press('1');assert.deepEqual(manual(),[null,null,null],'closed dialog');
+  h.$('#singleReviewButton').click();
+  press('ArrowRight');assert.equal(h.$('#singleReviewImage').src,'two');press('ArrowLeft');
+  press('1',{repeat:true});press('1',{ctrlKey:true});press('3');press('1',{target:h.$('#singleCategory')});
+  assert.deepEqual(manual(),[null,null,null]);
+  press('2');press('1');assert.deepEqual(manual(),['animal','food',null]);
+  press('z');press('z');assert.deepEqual(manual(),[null,null,null]);assert.equal(h.$('#singleReviewImage').src,'one');
+  assert.equal(h.$('#singleUndo').disabled,true);
+});
+test('any image opens in the viewer, stays open after a change, and can be excluded and restored',()=>{
+  const h=bootApp(),images=['one','two'].map(id=>classified(file({name:id+'.png'}),id,{url:id,scores:[{categoryId:'food',prob:.9},{categoryId:'animal',prob:.05}]}));
+  images.splice(1,0,entry(file({name:'bad.png'}),'bad',{processingError:'decode'}));
+  h.api.setImages(images);h.api.renderResults();
+  descendants(cardOf(h,2)).find(x=>x.className==='image-open').click();
+  assert.equal(h.$('#singleReviewImage').src,'two');assert.equal(h.$('#singlePosition').textContent,'2 / 2');
+  assert.equal(h.$('#singleChoices').children[0].attributes['aria-pressed'],'true');
+  h.$('#singleChoices').children[0].click();assert.equal(images[2].manualCategoryId,null,'choosing the current folder is not an edit');
+  h.$('#singleCategory').value='__excluded__';h.$('#singleApply').disabled=false;h.$('#singleApply').click();
+  assert.equal(h.$('#singleReviewImage').src,'two');assert.equal(images[2].manualCategoryId,'__excluded__');
+  h.$('#singleClose').click();
+  assert.equal(summaryCounts(h).Excluded,1);assert.equal(summaryCounts(h).Food,1);assert.equal(h.$('#sortingReadyCount').textContent,1);
+  assert.equal(h.$('#zipScope').textContent,'ZIP: all sorted images (1) · 1 excluded');
+  const work=h.api.makeWorkSession();
+  assert.equal(restore(work.records,[images[2].file]).ctx.images[0].manualCategoryId,'__excluded__');
+  h.$('#undoBulkButton').click();assert.equal(images[2].manualCategoryId,null);assert.equal(summaryCounts(h).Excluded,undefined);
+});
+
+const unit=(...pairs)=>{const v=Array(512).fill(0);for(const [i,x] of pairs)v[i]=x;const d=Math.hypot(...v);return v.map(x=>x/d)};
+const customNames=['normalizeVector','dot','softmax','meanVector','exampleAgreement','makeCustomCategory','rankFromEmbedding'];
+test('an example-based category wins only past its threshold, although images always resemble each other more than text',()=>{
+  const {ctx}=harness({CUSTOM_CATEGORY_GAIN:20,activeCategoryEntries:()=>[]},customNames);
+  const dog=ctx.customCategoryToDef(ctx.makeCustomCategory('My dog',[unit([0,1],[1,.3]),unit([0,1],[2,.3]),unit([0,1],[3,.3])]));
+  assert.ok(dog.threshold>.63&&dog.threshold<.96);
+  const text=[unit([0,.38],[9,1]),unit([0,.2],[10,1])];
+  const bundle={vectors:text,owners:['animal','food'],custom:[dog]},list=['animal','food',dog.key].map(id=>({id,label:id}));
+  const top=v=>ctx.rankFromEmbedding(v,bundle,list);
+  assert.equal(top(unit([0,1],[4,.3]))[0].categoryId,dog.key);
+  // Cosine .55 to the examples is far above every text similarity here, but is ordinary for two unrelated photos.
+  const unrelated=unit([0,.55],[20,.83]);
+  assert.ok(ctx.dot(unrelated,dog.vector)>ctx.dot(unrelated,text[0]));
+  assert.equal(top(unrelated)[0].categoryId,'animal');
+  assert.ok(Math.abs(top(unrelated).reduce((sum,x)=>sum+x.prob,0)-1)<1e-9);
+  const only=ctx.rankFromEmbedding(unrelated,{vectors:[],owners:[],custom:[dog,{...dog,key:'custom-b',threshold:.9}]},[{id:dog.key,label:''},{id:'custom-b',label:''}]);
+  assert.ok(only[0].prob<.52,'a weak match must still need review without built-in categories');
+});
+test('work data carries example-based categories, replaces older ones and rejects missing or malformed definitions',()=>{
+  const defs=categoryDefs.map(c=>({...c,selected:c.key==='food'})),h=harness({FIXED_CATEGORY_CATALOG:defs,CUSTOM_CATEGORY_GAIN:20,
+    findCategoryDef:k=>defs.find(c=>c.key===k)||null,activeCategoryDefs:()=>defs.filter(c=>c.selected),activeCategoryEntries:noop,renderCategories:noop},
+    [...customNames,'scoreForSession','makeWorkSession','applyWorkSessionSettings']);
+  const {ctx}=h,mine=ctx.customCategoryToDef(ctx.makeCustomCategory('うちの犬',[unit([0,1]),unit([0,1],[1,.2])]));
+  defs.push(mine);
+  ctx.images=[classified(a,'a',{autoCategoryId:mine.key,manualCategoryId:mine.key,scores:[{categoryId:mine.key,prob:.8,similarity:.9},{categoryId:'food',prob:.2,similarity:.3}]})];
+  const saved=JSON.parse(JSON.stringify(ctx.makeWorkSession()));
+  assert.equal(ctx.isValidWorkSession(saved),true);
+  assert.equal(JSON.stringify(saved).includes('blob:'),false);
+  // A category that exists only in this page must not make an incomplete file look valid.
+  const {customCategories,...incomplete}=saved;assert.equal(ctx.isValidWorkSession(incomplete),false);
+  for(const bad of [{vector:[1]},{threshold:'x'},{name:' '},{key:'food'},{vector:Array(512).fill(1e9)}])
+    assert.equal(ctx.isValidWorkSession({...saved,customCategories:[{...customCategories[0],...bad}]}),false,JSON.stringify(bad).slice(0,40));
+  defs.splice(defs.indexOf(mine),1,ctx.customCategoryToDef({...customCategories[0],key:'custom-old'}));
+  ctx.applyWorkSessionSettings(saved);
+  assert.deepEqual(Array.from(ctx.customCategoryDefs(),c=>c.name),['うちの犬']);
+  assert.deepEqual(Array.from(ctx.activeCategoryDefs(),c=>c.key),['food',mine.key]);
+  // Deleting it while files are still missing must keep the remaining autosave readable.
+  ctx.images=[];ctx.workSessionPending=saved;ctx.workSessionRestoredRecordIndexes.clear();
+  defs.splice(defs.findIndex(c=>c.custom),1);
+  const rest=ctx.makeWorkSession();
+  assert.equal(rest.records[0].scores,null);assert.equal(rest.records[0].manualCategoryId,null);assert.equal(ctx.isValidWorkSession(rest),true);
+});
+
+function categoryChangeHarness(selected,extra={}) {
+  const defs=categoryDefs.map(c=>({...c,selected:selected.includes(c.key)}));
+  // One text vector per category, on its own axis.
+  const labels={categories:defs.map((c,i)=>({key:c.key,prototypes:[{text:c.key,vector:unit([i,1])}]}))};
+  let load=async()=>JSON.stringify(labels);
+  const h=harness({FIXED_CATEGORY_CATALOG:defs,findCategoryDef:k=>defs.find(c=>c.key===k)||null,activeCategoryDefs:()=>defs.filter(c=>c.selected),language:'en',
+    CUSTOM_CATEGORY_GAIN:20,StandaloneAssets:{text:()=>load()},...extra},
+    [...customNames,'activeCategoryEntries','categoryKey','invalidateText','clearProcessingFailure','getTextTermEmbeddings','applyCategoryChange']);
+  vm.runInContext('let categoryChangeId=0;',h.ctx);
+  const axis=key=>defs.findIndex(c=>c.key===key);
+  return {...h,defs,like:(first,second)=>unit([axis(first),1],[axis(second),.9]),setLoad:fn=>{load=fn},
+    set:(...keys)=>{for(const c of defs)c.selected=keys.includes(c.key);return h.ctx.applyCategoryChange()}};
+}
+test('changing categories re-sorts analyzed images at once and keeps manual decisions, the view and failures',async()=>{
+  const h=categoryChangeHarness(['food','scenery']),{ctx}=h;
+  const cat=classified(file({name:'cat.png'}),'cat',{embedding:h.like('animal','food')});
+  const manual=classified(file({name:'manual.png'}),'manual',{embedding:h.like('animal','food'),manualCategoryId:'scenery'});
+  const failed=entry(file({name:'bad.png'}),'bad',{processingError:'decode'});
+  ctx.images=[cat,manual,failed];ctx.filter='food';ctx.editHistory=[{}];
+  assert.equal(await h.set('food','scenery','animal'),0);
+  assert.equal(cat.autoCategoryId,'animal');assert.equal(ctx.classificationDirty,false);
+  assert.equal(manual.manualCategoryId,'scenery');assert.equal(failed.processingError,'decode');
+  assert.equal(ctx.filter,'food','a view that still exists is kept');assert.equal(ctx.editHistory.length,0);
+  assert.ok(h.messages.at(-1).startsWith('resultsUpdated{'));
+  await h.set('scenery','animal');assert.equal(ctx.filter,'all');
+  await h.set('animal');assert.equal(cat.scores,null);assert.equal(ctx.classificationDirty,true);
+  await h.set('animal','food');assert.equal(cat.autoCategoryId,'animal');assert.equal(ctx.classificationDirty,false);
+});
+test('results without features in memory are reported instead of being kept with outdated scores',async()=>{
+  const h=categoryChangeHarness(['food','scenery']),{ctx}=h;
+  const restored=classified(a,'restored'),fresh=classified(b,'fresh',{embedding:h.like('scenery','food')});
+  ctx.images=[restored,fresh,entry(plain,'pending')];
+  assert.equal(await h.set('food','scenery','animal'),1);
+  assert.equal(restored.scores,null);assert.equal(fresh.autoCategoryId,'scenery');
+  assert.match(h.messages.at(-1),/^resultsUpdateLost\{"count":1\}/);
+});
+test('only the latest category change is shown, and a run or a failed load is left alone',async()=>{
+  const h=categoryChangeHarness(['food','scenery']),{ctx}=h,image=classified(a,'a',{embedding:h.like('animal','vehicle')});ctx.images=[image];
+  const data=await ctx.StandaloneAssets.text(),waiting=[];h.setLoad(()=>new Promise(done=>waiting.push(()=>done(data))));
+  const first=h.set('food','animal'),second=h.set('food','vehicle');
+  waiting[1]();await second;waiting[0]();await first;
+  assert.deepEqual(Array.from(image.scores,x=>x.categoryId).sort(),['food','vehicle']);
+  const third=h.set('food','animal');ctx.classificationRunning=true;waiting[2]();await third;
+  assert.equal(image.scores,null);assert.equal(ctx.classificationDirty,true);ctx.classificationRunning=false;
+  h.setLoad(async()=>{throw new Error('broken')});ctx.console={warn:noop};
+  await h.set('food','scenery');assert.equal(ctx.classificationDirty,true,'the re-sort button stays available');
+});
+
+function workerHarness({refuse=false,brokenLoad=false}={}) {
+  const workers=[],revoked=[],states=[];let inPage=0;
+  class FakeWorker {
+    constructor(){if(refuse)throw new Error('blocked');workers.push(this);this.sent=[];this.alive=true}
+    postMessage(message){this.sent.push(message);if(message.type==='load')this.reply(message.id,brokenLoad?{error:{name:'Error',message:'no wasm'}}:{})}
+    reply(id,data){queueMicrotask(()=>this.onmessage({data:{id,...data}}))}
+    terminate(){this.alive=false}
+  }
+  const {ctx}=harness({Worker:FakeWorker,performance:{now:()=>1},runtimeMode:'none',modelLoadMs:0,console:{warn:noop},modelWorkerSource:()=>'',
+    URL:{createObjectURL:()=>'blob:worker',revokeObjectURL:u=>revoked.push(u)},updateRuntime:s=>states.push(s),
+    loadModelInThread:async()=>{inPage++;return{mode:'vision-split'}},embedImage:async()=>['page']},
+    ['loadModels','startRuntime','startWorkerRuntime','computeImageEmbedding']);
+  vm.runInContext('let aiRuntime=null,runtimePromise=null;',ctx);
+  return {ctx,workers,revoked,states,inPage:()=>inPage};
+}
+test('analysis runs in one shared worker and an unreadable image does not affect the next',async()=>{
+  const h=workerHarness(),[first,second]=await Promise.all([h.ctx.loadModels(),h.ctx.loadModels()]);
+  assert.equal(first,second);assert.equal(h.workers.length,1);assert.equal(h.inPage(),0);
+  assert.deepEqual(h.revoked,['blob:worker']);assert.equal(h.states.at(-1),'ready');
+  const [worker]=h.workers,bad=h.ctx.computeImageEmbedding(first,'bad'),good=h.ctx.computeImageEmbedding(first,'good');
+  await Promise.resolve();
+  const [,b,g]=worker.sent;assert.deepEqual([b.payload,g.payload],['bad','good']);
+  worker.reply(g.id,{result:[1,0]});worker.reply(b.id,{error:{name:'InvalidStateError',message:'The source image could not be decoded.'}});
+  assert.deepEqual(await good,[1,0]);
+  await assert.rejects(bad,e=>e.name==='InvalidStateError'&&/decoded/.test(e.message));
+  assert.equal(worker.alive,true);
+});
+test('a worker that stops fails only its current image and is replaced for the next one',async()=>{
+  const h=workerHarness(),runtime=await h.ctx.loadModels();
+  const current=h.ctx.computeImageEmbedding(runtime,'one');h.workers[0].onerror({message:'out of memory'});
+  await assert.rejects(current,/out of memory/);assert.equal(h.workers[0].alive,false);
+  const next=h.ctx.computeImageEmbedding(runtime,'two');
+  while(h.workers[1]?.sent.length!==2)await new Promise(setImmediate);
+  h.workers[1].reply(h.workers[1].sent[1].id,{result:['new']});
+  assert.deepEqual(await next,['new']);assert.equal(h.inPage(),0);
+});
+test('the page analyzes images itself when a worker cannot start or load the model',async()=>{
+  for(const options of [{refuse:true},{brokenLoad:true}]){
+    const h=workerHarness(options),runtime=await h.ctx.loadModels();
+    assert.equal(h.inPage(),1);assert.deepEqual(await h.ctx.computeImageEmbedding(runtime,'one'),['page']);
+    assert.ok(h.workers.every(w=>!w.alive));assert.equal(await h.ctx.loadModels(),runtime);
+    assert.deepEqual(h.revoked,['blob:worker']);
+  }
+});
+test('the remaining time follows the recent pace, waits for a few images and avoids rapid changes',()=>{
+  let now=0;class Clock extends Date{static now(){return now}}
+  const {ctx}=harness({Date:Clock}),step=ctx.createEta(200),run=(count,ms)=>{let text;for(let i=0;i<count;i++){now+=ms;text=step()}return text};
+  assert.equal(run(2,1000),'');
+  assert.equal(run(1,1000),'etaMinutes{"count":3}');
+  assert.equal(run(1,10),'etaMinutes{"count":3}','no change within a second');
+  assert.equal(run(96,4000),'etaMinutes{"count":7}','large photos later in the batch raise the estimate');
+  assert.equal(run(91,1000),'etaSoon{}');assert.equal(run(9,1000),'');
+  assert.equal(ctx.remainingTimeText(31000),'etaSeconds{"count":40}');assert.equal(ctx.remainingTimeText(56000),'etaMinutes{"count":1}');
+});
+
+test('the number of workers follows the processor, memory and kind of device',()=>{
+  const limit=(hardwareConcurrency,deviceMemory,touch=false)=>harness({navigator:{hardwareConcurrency,deviceMemory},matchMedia:()=>({matches:touch})},['workerLimit']).ctx.workerLimit();
+  assert.deepEqual([limit(16,8),limit(8,8),limit(6,8),limit(4,8),limit(2,8),limit(1,8)],[4,4,3,2,1,1]);
+  assert.deepEqual([limit(8,4),limit(8,2),limit(8,8,true),limit(8,4,true)],[2,1,2,1]);
+  assert.deepEqual([limit(undefined,undefined),limit(8,undefined),limit(8,undefined,true)],[1,4,1],'browsers that report less');
+});
+function parallelHarness(count,{limit=3,startHelper=async()=>{},size=()=>1024}={}) {
+  const jobs=[],helpers=[];let active=0,peak=0;
+  const h=harness({images:Array.from({length:count},(_,i)=>entry(file({name:i+'.png',size:size(i)}),'i'+i)),DOMException,innerWidth:1200,
+    loadModels:async()=>({mode:'worker',id:0}),workerLimit:()=>limit,
+    startWorkerRuntime:async()=>{await startHelper(helpers.length);const helper={mode:'worker',id:helpers.length+1,stopped:0,stop(){this.stopped++}};helpers.push(helper);return helper},
+    getTextTermEmbeddings:async()=>({}),activeCategoryEntries:()=>[{id:'food',label:'Food'}],
+    getImageEmbedding:(worker,img)=>new Promise((resolve,reject)=>{
+      peak=Math.max(peak,++active);
+      jobs.push({worker:worker.id,name:img.file.name,finish(error){active--;error?reject(error):resolve({vector:[1]})}})
+    }),
+    rankFromEmbedding:()=>[{categoryId:'food',prob:.9}],processingErrorFromException:()=>({code:'decode',detail:''}),
+    clearProcessingFailure:noop,updateRuntime:noop,switchMobile:noop,console:{warn:noop}
+  },['setClassificationControlsBusy','assertClassificationActive','runClassification']);
+  const tick=()=>new Promise(setImmediate);
+  const drain=async()=>{for(let idle=0;idle<3;){await tick();if(jobs.length){idle=0;jobs.shift().finish()}else idle++}};
+  return {...h,jobs,helpers,tick,drain,peak:()=>peak};
+}
+test('images are shared between workers, each analyzed once, and only the first worker is kept',async()=>{
+  const h=parallelHarness(12),run=h.ctx.runClassification(),seen=[];
+  for(let i=0;i<6;i++)await h.tick();
+  assert.deepEqual(h.jobs.map(j=>j.worker),[0,1,2],'the first worker starts alone and the others join it');
+  // A slow image holds up only its own worker.
+  const slow=h.jobs.shift();
+  while(h.jobs.length){seen.push(h.jobs[0].name);h.jobs.shift().finish();await h.tick();await h.tick()}
+  assert.equal(seen.length,11);assert.equal(h.$('#progressText').textContent,'11 / 12');assert.equal(h.ctx.classificationRunning,true);
+  slow.finish();await run;
+  assert.equal(new Set([slow.name,...seen]).size,12);assert.ok(h.ctx.images.every(x=>x.scores));
+  assert.deepEqual(h.helpers.map(x=>x.stopped),[1,1]);assert.equal(h.ctx.classificationRunning,false);
+});
+test('cancelling waits for every worker and stores nothing afterwards',async()=>{
+  const h=parallelHarness(12),run=h.ctx.runClassification();
+  for(let i=0;i<6;i++)await h.tick();
+  h.ctx.classificationCancelRequested=true;
+  h.jobs[0].finish();h.jobs[1].finish(new Error('late decode error'));await h.tick();
+  assert.equal(h.ctx.classificationRunning,true,'one worker is still busy');
+  h.jobs[2].finish();await run;
+  assert.equal(h.jobs.length,3,'no further image was started');
+  assert.ok(h.ctx.images.every(x=>!x.scores&&!x.processingError));
+  assert.deepEqual(h.helpers.map(x=>x.stopped),[1,1]);assert.ok(h.messages.some(m=>m.startsWith('cancelled')));
+});
+test('small batches use fewer workers, and a helper that is late or cannot start changes nothing else',async()=>{
+  const few=parallelHarness(4),small=few.ctx.runClassification();await few.drain();await small;
+  assert.equal(few.helpers.length,0);
+  const refused=parallelHarness(12,{startHelper:async()=>{throw new RangeError('out of memory')}}),alone=refused.ctx.runClassification();
+  await refused.drain();await alone;assert.equal(refused.peak(),1);assert.ok(refused.ctx.images.every(x=>x.scores));
+  let release;const late=parallelHarness(12,{startHelper:()=>new Promise(done=>{release=done})}),run=late.ctx.runClassification();
+  await late.drain();await run;release();await late.tick();
+  assert.deepEqual(late.helpers.map(x=>x.stopped),[1],'a helper that arrives after the run is stopped');assert.equal(late.peak(),1);
+});
+test('very large images are decoded one at a time while others continue',async()=>{
+  const h=parallelHarness(12,{size:i=>i<6?20*1024*1024:1024}),run=h.ctx.runClassification(),large=n=>Number(n.split('.')[0])<6;let together=0;
+  for(let idle=0;idle<4;){
+    await h.tick();
+    together=Math.max(together,h.jobs.filter(j=>large(j.name)).length);
+    // Finish the newest first, so a waiting large image would show up next to the running one.
+    if(h.jobs.length){idle=0;h.jobs.pop().finish()}else idle++
+  }
+  await run;assert.equal(together,1);assert.ok(h.ctx.images.every(x=>x.scores));
+});

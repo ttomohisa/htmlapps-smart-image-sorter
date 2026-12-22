@@ -176,7 +176,11 @@ async function run(browser,language,width,height){
     })),key+' retry and remove buttons must fit inside the failed card');
     if(width===1348){
       const chips=el('#categoryList input');
-      for(let i=1;i<8;i++)await chips.nth(i).press('Space');
+      for(let i=1;i<8;i++){
+        await chips.nth(i).press('Space');
+        // Categories holding manual decisions ask first.
+        if(await el('#confirmDialog').isVisible())await click('#confirmOk');
+      }
       assert.equal(await el('#categoryCount').innerText(),'1');
       for(const selector of ['#retryFailedButton','[data-retry-image]'])assert.ok(await el(selector).isDisabled());
       await chips.nth(1).press('Space');

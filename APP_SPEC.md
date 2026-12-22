@@ -2,7 +2,7 @@
 
 ## Release
 
-- Version: **1.1.0**
+- Version: **1.2.0**
 - Distribution: single standalone HTML
 - Primary UI languages: Japanese / English
 - Maximum images per batch: 500
@@ -11,11 +11,11 @@
 ## User flow
 
 1. Add images or a folder.
-2. Enable at least two predefined categories.
+2. Enable at least two categories, built in or created from example images.
 3. Start local classification.
 4. Review only ambiguous images when needed.
 5. Correct individual or selected images.
-6. Download original image bytes grouped into category folders inside one ZIP.
+6. Download original image bytes grouped into category folders in a ZIP, or in several when they exceed 750 MB.
 
 The three section headings show either a step number or a centered check mark. In the results banner, center the success, review, pending or warning icon inside its circle, even when the text wraps. Image and category counts are shown next to their respective headings. Check marks distinguish selected categories without relying on color, including when selecting from More categories.
 
@@ -33,15 +33,25 @@ At widths up to 600px, the bottom navigation exposes **Images / Categories / Res
 - Label embeddings: `data/fixed-label-embeddings.tinyclip-int8.generated.json`
 - Category definitions: `data/fixed-label-prototypes.json`
 
+Load the model and analyze images in Web Workers created from the page's own code, including on `file://` pages. If the first worker cannot start or load the model, analyze in the page instead, with identical results. If it stops later, fail only the image being read and continue with a new worker.
+
+A sorting run starts with one worker and adds others one at a time while images remain, without delaying the first. The limit is half of the logical processors, at most four. Use at most two when 4 GB or less is reported and one at 2 GB or less. Phones and tablets use two only when at least 8 GB is reported, otherwise one. If another worker cannot start, continue with the current ones. Decode files over 16 MB one at a time. Cancelling waits for the images in progress and stores nothing afterwards. Keep only the first worker after a run. Creating categories and the accuracy tools use that one worker. The page stays usable while sorting; inputs that would change the run remain locked.
+
+While sorting, show the number of finished images, the remaining time and a filename in progress. Estimate from the recent pace once three images are done, update at most once a second, and do not announce it to screen readers.
+
 The release runtime calculates image embeddings only. Text/category embeddings are precomputed during development and committed with the repository.
 
 ## Category behavior
 
-- The release UI uses predefined fixed categories.
+- The release UI uses predefined fixed categories plus up to 10 categories created from 2–20 example images. Free-text definitions are not supported.
 - Eight recommended categories are enabled by default.
 - The catalog is data-driven and may be expanded without changing the vision model.
 - At least two categories must be active before sorting.
 - Match values are relative within the active category set and are not correctness probabilities.
+- An example-based category is scored against the best built-in match and its own threshold, never by comparing image and text similarities directly. Without example-based categories, rankings must stay unchanged. When no built-in category is active, weak matches must need review.
+- Creating a category from selected results assigns the examples to it and re-sorts with cached features. Names must differ from every category label in both languages. Deleting one asks for confirmation.
+- Changing categories, including creating or deleting an example-based one, re-ranks every image whose features are in memory at once. Keep other manual decisions, the scroll position and a filter that still exists. Show only the latest of several quick changes. With fewer than two categories, hide the results and explain that they return when enough are chosen. Report restored results that must be sorted again because features are not saved. If the comparison fails, keep the manual re-sort button.
+- Turning off a category that holds manual decisions asks first and shows how many are affected, including records still waiting for their files.
 
 ## Review behavior
 
@@ -53,13 +63,15 @@ Focused review:
 - supports previous / next navigation
 - shows current review position
 - automatically advances after resolving the current review item
-- keeps the grid available alongside an optional **Review one by one** dialog. This dialog uses the original local Blob URL, fits the entire image, and shows up to three top suggestions and a selector for all active categories. Previous/next skip resolved items. One undo is available inside the dialog, including after the final decision.
+- keeps the grid available alongside an optional **Review one by one** dialog. This dialog uses the original local Blob URL, fits the entire image, and shows up to three top suggestions and a selector for all active categories. Previous/next skip resolved items. Decisions made since the dialog opened can be undone in order, including after the final one.
+- selecting any image in the grid opens the same dialog for all sorted images in the current view. It shows the current destination, stays on the image after a change and returns focus to the card shown last.
+- supports 1–3 to choose, Left/Right to move and Z to undo. Ignore number and arrow keys while a menu is focused, and held number keys everywhere. Show the key hints only with a mouse on wide screens.
 - limits the dialog to matching flagged items. Closing via Escape, the backdrop, Close or Back to grid restores focus to the opener or the results heading if the opener is unavailable.
 
 ## Results search
 
 - A labeled JA/EN search input and Clear action match filename or supplied relative path by trimmed, case-insensitive literal substring.
-- Search intersects All, category, Needs Review, and Failed; pending items remain outside the Results grid.
+- Search intersects All, category, Needs Review, Excluded, and Failed; pending items remain outside the Results grid.
 - One view predicate drives the grid, 60-card paging, displayed selection, and search-scoped review navigation/auto-advance.
 - Query changes reset paging and the review cursor. Zero matches retain query/filter and expose a specific empty state with Clear.
 - Global counts keep their existing meaning. If hidden review items remain, zero matching reviews must not claim that all review is complete.
@@ -71,9 +83,10 @@ Focused review:
 ## Manual and bulk changes
 
 - Individual cards can accept the AI suggestion or move to another category.
-- Multiple selected cards can be reassigned together.
+- Multiple selected cards can be reassigned together. Shift+click extends or clears a range of the cards currently shown.
+- **Exclude from ZIP** is a manual destination like Needs Review. It has its own filter and count, can be undone, and is saved with the work.
 - Both bulk reassignment and accepting AI suggestions use the shared confirmation dialog. Show the selected count, hidden count when nonzero, any manual decisions to be overwritten, and a localized category label for a fixed destination.
-- One in-memory undo restores manual overrides (including null and explicit review) and the batch selection. Restore an emptied review view and cursor unless the user has since changed views. Another edit, a category-set change, clearing or replacing work, and reload invalidate undo. Persist the resulting classification, not the undo history.
+- An in-memory history of up to 100 individual and bulk edits is undone newest first, restoring manual overrides (including null and explicit review) and, for bulk edits, the selection. Restore an emptied review view and cursor unless the user has since changed views. Individual edits also offer Undo in the notification. A category-set change, clearing or replacing work, and reload clear the history. Persist the resulting classification, not the undo history.
 
 ## Per-image failures
 
@@ -90,18 +103,18 @@ Failed items:
 
 - Original image bytes are stored without recompression.
 - Category filters, global counts and ZIP folders share one effective destination per sorted image. Automatic and explicit **Needs Review** assignments count only there, while AI suggestions stay visible on the cards.
-- The ZIP label shows the total across all sorted images, including flagged images and excluding pending and failed ones. Neither search, category filters, paging nor selection limits this download.
+- The ZIP label shows the total across all sorted images, including flagged images and excluding pending and failed ones. Manually excluded images are left out and counted separately. Neither search, category filters, paging nor selection limits this download.
 - ZIP entry names are sanitized for invalid path characters.
 - Filename collision detection is case-insensitive after sanitization.
 - Generated suffixes are rechecked, so names such as `foo.jpg`, another `foo.jpg`, and an existing `foo_2.jpg` remain unique.
 - Uniqueness is scoped per category folder.
-- One ZIP export is limited to 750 MB of source image bytes.
+- One ZIP holds up to 750 MB of source image bytes. Larger batches are split in list order, one button per part, with names unique across all parts. Any change to the contents or folders clears the downloaded marks. Offer to start another batch only after every part. Mention the split when the images are added.
 
 ## Work-session persistence
 
 The browser stores compact metadata only:
 
-- active category keys
+- active category keys and example-based category definitions
 - review strictness
 - file identity metadata
 - compact ranking results
@@ -109,9 +122,9 @@ The browser stores compact metadata only:
 - manual overrides
 - per-image failure state
 
-Image bytes and 512-dimensional image embeddings are not persisted.
+Image bytes and the 512-dimensional embeddings of individual images are not persisted. Example-based categories add an optional `customCategories` list with a key, name, threshold and averaged example embedding. Validation requires every referenced example-based category to be defined in the same file.
 
-Choose **Restore previous work** or **Load work JSON** before reselecting the same files. Resuming an unchanged autosave on an empty page preserves the previous recovery backup. Unranked drafts can store fewer than two categories; sorting still requires at least two. Explicit Needs Review assignments survive category changes during a partial restore. Matching uses relative path where available plus filename, byte size, and last-modified timestamp. Work JSON export/import provides an explicit backup path.
+Choose **Restore previous work** or **Load work JSON** before reselecting the same files. Resuming an unchanged autosave on an empty page preserves the previous recovery backup. Unranked drafts can store fewer than two categories; sorting still requires at least two. Explicit Needs Review and Exclude assignments survive category changes during a partial restore. Matching uses relative path where available plus filename, byte size, and last-modified timestamp. Work JSON export/import provides an explicit backup path.
 
 Removing the last loaded failed file during partial restore must keep decisions for files not yet reselected. Discarding a new batch before its first successful autosave must not clear the previous autosave.
 
@@ -181,4 +194,5 @@ Modal Help locks background page scrolling. Its header stays visible while its b
 - Help ends with **About this app**: version, MIT license, UTC build time, the app license and the bundled TinyCLIP, Transformers.js and ONNX Runtime Web license texts. The app version does not appear in the header.
 - Immediately before **About this app**, show **AI processing & privacy** in Help without another disclosure. Show local processing, offline use, feature reuse, model and runtime here rather than below results.
 - Above 700px, show the local-processing badge, drop instructions and footer with version, license and GitHub link. On phones, show **Choose images** above **Choose folder** and **Choose files**. Keep the fallback input unrestricted so the system file picker can be used instead of the photo picker.
+- Accept files and folders dropped anywhere on the page, including on `file://` pages. Dropped folders keep the same relative paths as the folder picker. Ignore drops while a dialog is open or sorting is running, without letting the browser open the file.
 - Above 600px, show setup and results together. At 600px and below, switch to Results after sorting. Confirming **Sort different images** after ZIP export returns to image selection. Like **Remove all images**, this clears the current batch and its own autosave, not a previous backup or the original files. Canceling keeps the results and files.
