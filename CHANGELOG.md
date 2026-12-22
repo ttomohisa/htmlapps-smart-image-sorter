@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.2.0 - 2026-12-22
+
+- Sort faster by analyzing up to four images at once. The number of Web Workers follows the processor, memory and device; most phones and tablets keep one. Results are identical, the page stays responsive, and the remaining time is shown. If a worker cannot start, images are analyzed with the ones available or in the page as before.
+- Create categories from example images. Their scores are calibrated separately from the built-in text categories, and work data stores the name and averaged features but no images.
+- Update results as soon as categories change, without starting another run. Results restored from an earlier session still need sorting again because image features are not saved.
+- Enlarge any sorted image, not just flagged ones. In the viewer, use 1–3 to choose, the arrow keys to move and Z to undo.
+- Undo individual changes as well as bulk changes, newest first, from the toolbar or the notification.
+- Exclude images from the ZIP individually or in bulk.
+- Save batches over 750 MB as several ZIPs instead of refusing them, and mention it when the images are added.
+- Drop folders as well as files, anywhere on the page. Relative paths match those from the folder picker.
+- Ask before turning off a category that holds manual decisions.
+- Shift+click to select a range of results.
+- Work JSON that contains excluded images or example-based categories cannot be loaded by earlier versions. Work saved by earlier versions still loads.
+- Refresh the screenshots and review the documentation for outdated wording.
+
 ## 1.1.0 - 2026-12-14
 
 - Preserve unmatched decisions after removing a failed image during partial restore. Discarding an unsaved batch no longer deletes the previous autosave.
