@@ -104,6 +104,7 @@ $appConfig = Get-Content -Raw -Encoding UTF8 (Join-Path $root 'app.config.json')
 $categoryDefs = Get-Content -Raw -Encoding UTF8 $defsPath
 $regressionConfig = Get-Content -Raw -Encoding UTF8 $regressionConfigPath
 $template = Get-Content -Raw -Encoding UTF8 (Join-Path $root 'src\index.template.html')
+$template = & (Join-Path $Root 'scripts/expand-app-info.ps1') -Template $template
 
 $bundle = [ordered]@{ schemaVersion=1; dependencies=[ordered]@{
   runtime=[ordered]@{assets=[ordered]@{

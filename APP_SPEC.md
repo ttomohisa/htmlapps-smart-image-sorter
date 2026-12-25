@@ -189,10 +189,18 @@ Modal Help locks background page scrolling. Its header stays visible while its b
 
 - After bulk changes or a download closes More, keyboard focus returns to the available Select visible button or More summary only when the completed action still owns focus; newer dialogs and other focused controls are preserved, and the bulk destination accessible name follows JA/EN.
 
-## App information and responsive layout
+## About this app and responsive layout
 
 - Help ends with **About this app**: version, MIT license, UTC build time, the app license and the bundled TinyCLIP, Transformers.js and ONNX Runtime Web license texts. The app version does not appear in the header.
 - Immediately before **About this app**, show **AI processing & privacy** in Help without another disclosure. Show local processing, offline use, feature reuse, model and runtime here rather than below results.
 - Above 700px, show the local-processing badge, drop instructions and footer with version, license and GitHub link. On phones, show **Choose images** above **Choose folder** and **Choose files**. Keep the fallback input unrestricted so the system file picker can be used instead of the photo picker.
 - Accept files and folders dropped anywhere on the page, including on `file://` pages. Dropped folders keep the same relative paths as the folder picker. Ignore drops while a dialog is open or sorting is running, without letting the browser open the file.
 - Above 600px, show setup and results together. At 600px and below, switch to Results after sorting. Confirming **Sort different images** after ZIP export returns to image selection. Like **Remove all images**, this clears the current batch and its own autosave, not a previous backup or the original files. Canceling keeps the results and files.
+
+## Offline application information
+
+- Keep the app title, language switch and Help in the header. Use the desktop footer for the version, the app license and the configured GitHub link. At 820 CSS pixels or less hide the informational footer, preserving controls and operational notices.
+- Finish Help with a collapsed **アプリ情報 / About this app** section. Show the same release version, a UTC build timestamp and the original license. Keep the source address readable offline. A repository link opens only at the user's request.
+- Copy only the public app name, version, build time, variant and source revision when available. If clipboard access fails, offer the same text for manual copying. Never read the clipboard or include file paths or user input in this operation.
+- Test both languages with a keyboard, a narrow viewport and a clean offline browser. Verify the last line of the license is reachable, Escape closes Help and keyboard focus returns to the trigger.
+- Keep `src/app-info.json` aligned with `LICENSE`, the repository configuration and the actual distributed components. The builder reads these files locally through `scripts/expand-app-info.ps1`. Review the original attribution, license, notice, applicable source and distribution terms before changing a component or its recorded digest. Bundled text hashes use UTF-8 without BOM, trimmed and with LF line endings.

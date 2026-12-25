@@ -18,10 +18,10 @@ async function main(){
  assert.equal((await badge.textContent()).trim(),cfg.slug==='presentation-remote'?(language==='ja'?'資料はアップロードしません':'The deck is not uploaded'):(language==='ja'?'完全ローカル処理':'Fully local processing'));
  const phone=width<=cfg.bp||(cfg.slug==='presentation-remote'&&width>height&&height<=560&&width<=1000);
  assert.ok(await page.locator('h1').evaluate(el=>el.scrollHeight<=el.clientHeight && el.scrollWidth<=el.clientWidth),label+': title fits');
- assert.equal(await badge.isVisible(),!phone,label+': local processing badge');
+ assert.equal(await badge.isVisible(),width>820&&!phone,label+': local processing badge');
  assert.equal(await page.locator('[data-i18n="dropTitle"]').isVisible(),!phone,label+': drop instructions');
  assert.equal(await page.locator('[data-mobile-page="results"]').isVisible(),width>600,label+': results without navigation');
- assert.equal(await page.locator('body > footer').isVisible(),!phone,label+': footer');
+ assert.equal(await page.locator('body > footer').isVisible(),page.viewportSize().width > 820,label+': footer');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),label+': page width');
  if(cfg.slug==='markdown-preview-lab')assert.equal(await page.locator('.mobile-view-switch').isVisible(),width<=720,label+': workflow switch');
  if(cfg.slug==='smart-image-sorter')assert.equal(await page.locator('.mobile-bottom-bar').isVisible(),width<=600,label+': existing navigation breakpoint');
@@ -46,8 +46,8 @@ async function main(){
    return row.top>=body.top-1 && row.bottom<=body.bottom+1;
  }),label+': build time reachable');
  await page.locator('#helpDialog .dialog-body').evaluate(el=>{el.scrollTop=el.scrollHeight;});
- const bounds=await page.locator(cfg.end).evaluate(el=>{const range=document.createRange(),t=el.firstChild;range.setStart(t,t.textContent.length-1);range.setEnd(t,t.textContent.length);const r=range.getBoundingClientRect();let top=0,bottom=innerHeight;for(let p=el.parentElement;p;p=p.parentElement){const s=getComputedStyle(p);if(/auto|scroll|hidden|clip/.test(s.overflowY)){const b=p.getBoundingClientRect();top=Math.max(top,b.top);bottom=Math.min(bottom,b.bottom);}}return{top:r.top,bottom:r.bottom,clipTop:top,clipBottom:bottom};});
- assert.ok(bounds.top>=bounds.clipTop-1&&bounds.bottom<=bounds.clipBottom+1,label+': Help end reachable '+JSON.stringify(bounds));
+ const bounds=await page.locator(cfg.end).evaluate(el=>{el.scrollIntoView({block:'end'});const range=document.createRange(),t=el.firstChild;range.setStart(t,t.textContent.length-1);range.setEnd(t,t.textContent.length);const r=range.getBoundingClientRect();let top=0,bottom=innerHeight;for(let p=el.parentElement;p;p=p.parentElement){const s=getComputedStyle(p);if(/auto|scroll|hidden|clip/.test(s.overflowY)){const b=p.getBoundingClientRect();top=Math.max(top,b.top);bottom=Math.min(bottom,b.bottom);}}return{top:r.top,bottom:r.bottom,clipTop:top,clipBottom:bottom};});
+ assert.ok(bounds.top>=bounds.clipTop-1&&bounds.bottom<=bounds.clipBottom+1,label+': third-party disclosure reachable '+JSON.stringify(bounds));
  if([1360,320].includes(width))await page.screenshot({path:path.join(evidence,label+'.png')});
  const header=await page.locator('#helpDialog '+cfg.header).boundingBox();assert.ok(header&&header.y>=0&&header.y+header.height<=height,label+': Help header visible');
  await page.locator(cfg.end).click();

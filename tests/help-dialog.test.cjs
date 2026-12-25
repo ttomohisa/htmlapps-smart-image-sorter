@@ -103,7 +103,7 @@ test('narrow app title wraps without shrinking header actions', () => {
 });
 test('AI privacy and live model details appear only in Help, before app information', () => {
   const help = html.match(/<dialog id="helpDialog"[^>]*>([\s\S]*?)<\/dialog>/)[1];
-  const intro = help.split('<details class="build-details">')[0];
+  const intro = help.split('<details data-bk-about class="build-details">')[0];
   for (const attr of ['data-i18n="helpPrivacy"', 'data-i18n="helpPrivacyBody"', 'data-i18n="helpOffline"', 'id="modelDetail"', 'id="runtimeDetail"']) {
     assert.ok(intro.includes(attr), target + ': missing from Help before About: ' + attr);
     assert.equal(html.split(attr).length - 1, 1, target + ': duplicated ' + attr);

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Place the version and app license in the desktop footer. Make version details, source and the license available offline in Help on phones and desktops.
+- Add a version-only copy action with a manual fallback when clipboard access is denied.
+
 ## 1.2.0 - 2026-12-22
 
 - Sort faster by analyzing up to four images at once. The number of Web Workers follows the processor, memory and device; most phones and tablets keep one. Results are identical, the page stays responsive, and the remaining time is shown. If a worker cannot start, images are analyzed with the ones available or in the page as before.
