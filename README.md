@@ -140,7 +140,7 @@ Restore reads existing schema-v1 work JSON from raw file metadata, including leg
 
 ## Releases
 
-[GitHub Releases](https://github.com/ttomohisa/htmlapps-smart-image-sorter/releases) lists published downloads: a standalone HTML, a ZIP with that same HTML, documentation and licenses, and `SHA256SUMS.txt`. See the [v1.2.0 release notes](docs/releases/v1.2.0.md) for the changes in this version.
+[GitHub Releases](https://github.com/ttomohisa/htmlapps-smart-image-sorter/releases) lists published downloads: a standalone HTML, a ZIP with that same HTML, documentation and licenses, and `SHA256SUMS.txt`. See the [v1.2.1 release notes](docs/releases/v1.2.1.md) for the changes in this version.
 
 A version bump in `app.config.json` on `main` starts a verified build and publishes the matching tag and release. PRs do not publish releases. GitHub Pages deploys separately and can include newer changes.
 
@@ -288,3 +288,7 @@ Licensed under the [MIT License](LICENSE).
 ## Version and licensing
 
 In Help, open **About this app** for the version, UTC build time, full app license and source address. This works even in a saved HTML file with no connection. **Copy version info** copies only public build details. Input and filenames stay out of the clipboard. Review the separate credits and licenses for bundled software or assets.
+
+## v1.2.1
+
+Skip empty images before preview or autosave. Refresh the count and size in the selected language without rebuilding thumbnails.

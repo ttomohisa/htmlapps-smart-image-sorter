@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1 - 2026-12-26
+
+- Skip empty images before preview or autosave. Refresh the count and size in the selected language without rebuilding thumbnails.
+
 ## Unreleased
 
 - Place the version and app license in the desktop footer. Make version details, source and the license available offline in Help on phones and desktops.
