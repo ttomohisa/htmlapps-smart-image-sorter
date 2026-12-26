@@ -2,16 +2,16 @@
 
 Choose the HTML to test before disconnecting:
 
-- **Standalone download:** use `htmlapps-smart-image-sorter-v1.2.0.html` directly.
-- **Distribution ZIP:** extract `htmlapps-smart-image-sorter-v1.2.0.zip` and use its `index.html`. The source-code archives are different.
+- **Standalone download:** use `htmlapps-smart-image-sorter-v1.2.1.html` directly.
+- **Distribution ZIP:** extract `htmlapps-smart-image-sorter-v1.2.1.zip` and use its `index.html`. The source-code archives are different.
 - **Source checkout:** run `setup-and-build.bat` on Windows and use `index.html`, or build `dist/index.html` in PowerShell with `./tools/build-standalone.ps1 -OutputPath ./dist/index.html` after setup. Do not use the historical `smart-image-sorter.html`.
 
-For release files, compare each download with its line in `SHA256SUMS.txt` from the **same** release. In PowerShell, run `Get-FileHash -Algorithm SHA256 .\htmlapps-smart-image-sorter-v1.2.0.html` or use the ZIP filename. With both downloads and the checksum file in one directory, `sha256sum -c SHA256SUMS.txt` verifies both. The ZIP’s extracted `index.html` must match the standalone HTML. Separate builds include a UTC timestamp and need not be byte-identical.
+For release files, compare each download with its line in `SHA256SUMS.txt` from the **same** release. In PowerShell, run `Get-FileHash -Algorithm SHA256 .\htmlapps-smart-image-sorter-v1.2.1.html` or use the ZIP filename. With both downloads and the checksum file in one directory, `sha256sum -c SHA256SUMS.txt` verifies both. The ZIP’s extracted `index.html` must match the standalone HTML. Separate builds include a UTC timestamp and need not be byte-identical.
 
 ## Run offline
 
 1. Disconnect the network or use DevTools Network → Offline.
-2. Open the chosen HTML directly with `file://`. In **Help → About this app**, check version 1.2.0 and the UTC build time.
+2. Open the chosen HTML directly with `file://`. In **Help → About this app**, check version 1.2.1 and the UTC build time.
 3. Add at least ten images so that several can be analyzed at once. Include a portrait named `pick-tall.png`, a landscape named `pick-wide.png` and another named `other.png`.
 4. Enable at least two categories.
 5. Run sorting. While it runs, scroll and open Help; the page should respond without pauses and show the time left. On a computer with at least four logical processors, browser developer tools should list more than one worker during the run and one afterwards.

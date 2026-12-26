@@ -137,7 +137,7 @@ ZIPのチェックサムは画像ファイルのストリームから段階的�
 
 ## GitHub Release
 
-[GitHub Releases](https://github.com/ttomohisa/htmlapps-smart-image-sorter/releases) から、公開済みの単一HTML、同じHTMLと説明書・ライセンスをまとめたZIP、確認用の `SHA256SUMS.txt` を入手できます。今回の変更は [v1.2.0のリリースノート](docs/releases/v1.2.0.md) にまとめています。
+[GitHub Releases](https://github.com/ttomohisa/htmlapps-smart-image-sorter/releases) から、公開済みの単一HTML、同じHTMLと説明書・ライセンスをまとめたZIP、確認用の `SHA256SUMS.txt` を入手できます。今回の変更は [v1.2.1のリリースノート](docs/releases/v1.2.1.md) にまとめています。
 
 `main` で `app.config.json` のバージョンが上がると、ビルドと検証の後、そのコミットにタグを付けてGitHub Releaseを公開します。PRからは公開しません。GitHub Pagesは別の処理で更新されるため、配布版より新しい場合があります。
 
@@ -285,3 +285,7 @@ Copyright © 2026 ttomohisa
 ## バージョンとライセンス
 
 ヘルプの「アプリ情報」で、このファイルの版、生成日時（UTC）、本体のライセンス全文とソースコードの入手先を確認できます。画面幅が820px以下のときも同じ場所から開けます。「バージョン情報をコピー」に含まれるのは公開ビルド情報だけです。入力内容やファイル名は含みません。同梱ソフトウェア・素材の利用条件は、各項目の原文と帰属表示をご確認ください。
+
+## v1.2.1
+
+空の画像は読み込みと自動保存の対象から外し、別の画像を選ぶよう案内します。言語を切り替えると画像数の単位も変わります。
