@@ -44,6 +44,7 @@ The release runtime calculates image embeddings only. Text/category embeddings a
 ## Category behavior
 
 - The release UI uses predefined fixed categories plus up to 10 categories created from 2–20 example images. Free-text definitions are not supported.
+- Skip empty example files before creating previews or counting toward the example limit.
 - Eight recommended categories are enabled by default.
 - The catalog is data-driven and may be expanded without changing the vision model.
 - At least two categories must be active before sorting.
@@ -65,7 +66,7 @@ Focused review:
 - automatically advances after resolving the current review item
 - keeps the grid available alongside an optional **Review one by one** dialog. This dialog uses the original local Blob URL, fits the entire image, and shows up to three top suggestions and a selector for all active categories. Previous/next skip resolved items. Decisions made since the dialog opened can be undone in order, including after the final one.
 - selecting any image in the grid opens the same dialog for all sorted images in the current view. It shows the current destination, stays on the image after a change and returns focus to the card shown last.
-- supports 1–3 to choose, Left/Right to move and Z to undo. Ignore number and arrow keys while a menu is focused, and held number keys everywhere. Show the key hints only with a mouse on wide screens.
+- supports 1–3 to choose, Left/Right to move and Z to undo. Ignore number and arrow keys while a menu is focused. Holding 1–3 or Z must trigger only one change. Show the key hints only with a mouse on wide screens.
 - limits the dialog to matching flagged items. Closing via Escape, the backdrop, Close or Back to grid restores focus to the opener or the results heading if the opener is unavailable.
 
 ## Results search
@@ -95,6 +96,7 @@ Decode or inference errors are stored on the affected image only and do not abor
 Failed items:
 
 - are shown separately
+- retain their manual destination through autosave, restore and retry, including Needs Review and Exclude from ZIP
 - can be retried individually or together after the AI data is ready and at least two categories are selected
 - can be removed from the working set
 - are excluded from category ZIP export
@@ -104,7 +106,7 @@ Failed items:
 - Original image bytes are stored without recompression.
 - Category filters, global counts and ZIP folders share one effective destination per sorted image. Automatic and explicit **Needs Review** assignments count only there, while AI suggestions stay visible on the cards.
 - The ZIP label shows the total across all sorted images, including flagged images and excluding pending and failed ones. Manually excluded images are left out and counted separately. Neither search, category filters, paging nor selection limits this download.
-- ZIP entry names are sanitized for invalid path characters.
+- Sanitize file and folder names for invalid path characters and Windows device names, including names with extensions such as `CON.jpg` (saved as `CON_.jpg`).
 - Filename collision detection is case-insensitive after sanitization.
 - Generated suffixes are rechecked, so names such as `foo.jpg`, another `foo.jpg`, and an existing `foo_2.jpg` remain unique.
 - Uniqueness is scoped per category folder.
@@ -127,6 +129,8 @@ Image bytes and the 512-dimensional embeddings of individual images are not pers
 Choose **Restore previous work** or **Load work JSON** before reselecting the same files. Resuming an unchanged autosave on an empty page preserves the previous recovery backup. Unranked drafts can store fewer than two categories; sorting still requires at least two. Explicit Needs Review and Exclude assignments survive category changes during a partial restore. Matching uses relative path where available plus filename, byte size, and last-modified timestamp. Work JSON export/import provides an explicit backup path.
 
 Removing the last loaded failed file during partial restore must keep decisions for files not yet reselected. Discarding a new batch before its first successful autosave must not clear the previous autosave.
+
+An invalid autosave can be deleted but cannot be restored. The next successful autosave may replace it without changing the recovery backup. Check for changes from other tabs before writing.
 
 A failed import or first autosave should restore the prior backup only if the staged value is still present. This is best-effort: browser storage changes across tabs and keys are not transactional.
 
@@ -193,13 +197,13 @@ Modal Help locks background page scrolling. Its header stays visible while its b
 
 - Help ends with **About this app**: version, MIT license, UTC build time, the app license and the bundled TinyCLIP, Transformers.js and ONNX Runtime Web license texts. The app version does not appear in the header.
 - Immediately before **About this app**, show **AI processing & privacy** in Help without another disclosure. Show local processing, offline use, feature reuse, model and runtime here rather than below results.
-- Above 700px, show the local-processing badge, drop instructions and footer with version, license and GitHub link. On phones, show **Choose images** above **Choose folder** and **Choose files**. Keep the fallback input unrestricted so the system file picker can be used instead of the photo picker.
+- Show drop instructions above 700 CSS pixels. On phones, show **Choose images** above **Choose folder** and **Choose files**. Keep the fallback input unrestricted so the system file picker can be used instead of the photo picker.
 - Accept files and folders dropped anywhere on the page, including on `file://` pages. Dropped folders keep the same relative paths as the folder picker. Ignore drops while a dialog is open or sorting is running, without letting the browser open the file.
 - Above 600px, show setup and results together. At 600px and below, switch to Results after sorting. Confirming **Sort different images** after ZIP export returns to image selection. Like **Remove all images**, this clears the current batch and its own autosave, not a previous backup or the original files. Canceling keeps the results and files.
 
 ## Offline application information
 
-- Keep the app title, language switch and Help in the header. Use the desktop footer for the version, the app license and the configured GitHub link. At 820 CSS pixels or less hide the informational footer, preserving controls and operational notices.
+- Keep the app title, language switch and Help in the header. Use the desktop footer for the version, the app license and the configured GitHub link. At 820 CSS pixels or less, hide the local-processing badge and informational footer, preserving controls and operational notices.
 - Finish Help with a collapsed **アプリ情報 / About this app** section. Show the same release version, a UTC build timestamp and the original license. Keep the source address readable offline. A repository link opens only at the user's request.
 - Copy only the public app name, version, build time, variant and source revision when available. If clipboard access fails, offer the same text for manual copying. Never read the clipboard or include file paths or user input in this operation.
 - Test both languages with a keyboard, a narrow viewport and a clean offline browser. Verify the last line of the license is reachable, Escape closes Help and keyboard focus returns to the trigger.

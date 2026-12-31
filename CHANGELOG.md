@@ -1,11 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Keep manual destinations, including Needs Review and Exclude from ZIP, when sorting fails and when the image is retried.
+- Make Windows device names safe in ZIP files and folders, including names with extensions such as `CON.jpg`.
+- Resume autosaving new work after a corrupt autosave while keeping the recovery backup.
+- Skip empty images when adding examples to a category.
+- Prevent a held Z key from undoing multiple decisions in the viewer and check the current destination before undoing an edit.
+
 ## 1.2.1 - 2026-12-26
 
 - Skip empty images before preview or autosave. Refresh the count and size in the selected language without rebuilding thumbnails.
-
-## Unreleased
-
 - Place the version and app license in the desktop footer. Make version details, source and the license available offline in Help on phones and desktops.
 - Add a version-only copy action with a manual fallback when clipboard access is denied.
 

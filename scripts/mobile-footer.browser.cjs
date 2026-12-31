@@ -6,7 +6,7 @@ const cfg={"slug": "smart-image-sorter", "bp": 700, "end": "[data-i18n=thirdPart
 const evidence=path.resolve('test-results/mobile-footer');
 async function main(){
  fs.mkdirSync(evidence,{recursive:true});const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
- try{for(const language of ['ja','en'])for(const [width,height,touch]of [[1360,900,false],[cfg.bp+1,568,false],[cfg.bp,568,false],[601,568,false],[600,568,false],[320,568,true],[393,252,false],...(cfg.slug==='presentation-remote'?[[900,500,false]]:[])]){
+ try{for(const language of ['ja','en'])for(const [width,height,touch]of [[1360,900,false],[821,568,false],[820,568,false],[cfg.bp+1,568,false],[cfg.bp,568,false],[601,568,false],[600,568,false],[320,568,true],[393,252,false],...(cfg.slug==='presentation-remote'?[[900,500,false]]:[])]){
  const context=await browser.newContext({viewport:{width,height},locale:language,reducedMotion:'reduce',hasTouch:touch});
  const page=await context.newPage(),errors=[],requests=[],label=`${language}-${width}x${height}${touch?'-coarse':''}`;
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});

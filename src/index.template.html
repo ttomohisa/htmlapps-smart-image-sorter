@@ -494,7 +494,6 @@
       .export-bar .zip-parts .button{min-height:44px;font-size:13px}
     }
     .result-search{display:grid;gap:7px;margin:12px 0 16px;min-width:0}.result-search-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.result-search-row .text-input{flex:1 1 160px;min-width:0;font-size:16px}.result-search .field-help{margin:0;overflow-wrap:anywhere}.result-grid-area{min-width:0}.result-search-empty{padding:24px 12px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px;overflow-wrap:anywhere}.result-search-row .button{flex:0 0 auto}
-      @media (max-width:700px) { body > footer { display: none; } }
     #startupStatus{display:flex;align-items:center;gap:9px;color:var(--accent)}
     #startupStatus:not(.is-error)::before{content:"";flex:0 0 13px;height:13px;border:2px solid var(--line-strong);border-top-color:currentColor;border-radius:50%;animation:spin .8s linear infinite}
     #startupStatus.is-error{color:var(--danger)}
@@ -1195,8 +1194,13 @@ function isValidWorkSession(data){
   const validScore=score=>score&&typeof score==='object'&&!Array.isArray(score)&&known(score.categoryId)&&typeof score.prob==='number'&&Number.isFinite(score.prob)&&score.prob>=0&&score.prob<=1&&(score.similarity==null||(typeof score.similarity==='number'&&Number.isFinite(score.similarity)));
   return data.records.every(r=>r&&typeof r==='object'&&!Array.isArray(r)&&typeof r.name==='string'&&r.name.length<=4096&&typeof r.size==='number'&&Number.isSafeInteger(r.size)&&r.size>=0&&typeof r.lastModified==='number'&&Number.isSafeInteger(r.lastModified)&&r.lastModified>=0&&(r.path==null||(typeof r.path==='string'&&r.path.length<=4096))&&(r.hasRelativePath==null||typeof r.hasRelativePath==='boolean')&&validCategory(r.autoCategoryId)&&validCategory(r.manualCategoryId)&&(r.scores==null||(Array.isArray(r.scores)&&r.scores.length<=FIXED_CATEGORY_CATALOG.length+CUSTOM_CATEGORY_LIMIT&&r.scores.every(validScore)))&&(r.reviewReason==null||typeof r.reviewReason==='string')&&(r.processingError==null||typeof r.processingError==='string')&&(r.processingErrorDetail==null||typeof r.processingErrorDetail==='string'));
 }
-function readLocalWorkSession(){try{const raw=localStorage.getItem(WORK_SESSION_STORAGE_KEY);if(!raw)return null;const data=JSON.parse(raw);return isValidWorkSession(data)?data:null}catch{return null}}
-function readWorkSessionBackup(){try{const raw=localStorage.getItem(WORK_SESSION_BACKUP_KEY);if(!raw)return null;const data=JSON.parse(raw);return isValidWorkSession(data)?data:null}catch{return null}}
+function parseWorkSession(raw){
+  if(!raw)return null;
+  try{const data=JSON.parse(raw);return isValidWorkSession(data)?data:null}
+  catch{return null}
+}
+function readLocalWorkSession(){try{return parseWorkSession(localStorage.getItem(WORK_SESSION_STORAGE_KEY))}catch{return null}}
+function readWorkSessionBackup(){try{return parseWorkSession(localStorage.getItem(WORK_SESSION_BACKUP_KEY))}catch{return null}}
 function storeWorkSession(raw,backupRaw=null){
   if(!workSessionStorageIsCurrent())return false;
   const previous=backupRaw===null?null:localStorage.getItem(WORK_SESSION_BACKUP_KEY);
@@ -1284,9 +1288,8 @@ function writeLocalWorkSession(){
   try{
     let data=makeWorkSession(false),raw=JSON.stringify(data);
     if(raw.length>4200000){data=makeWorkSession(true);raw=JSON.stringify(data);toast(tr('workSessionTooLarge'))}
-    // Preserve the previous session before an unrelated new batch can overwrite it.
-    const backupRaw=workSessionAutosaveOwned?null:workSessionKnownRaw;
-    if(backupRaw!==null&&!isValidWorkSession(JSON.parse(backupRaw)))throw new Error(tr('workSessionBackupFailed'));
+    // Only a restorable session may replace the backup. Keep the raw value for cross-tab checks.
+    const backupRaw=!workSessionAutosaveOwned&&parseWorkSession(workSessionKnownRaw)?workSessionKnownRaw:null;
     if(!storeWorkSession(raw,backupRaw))return;
     workSessionAutosaveOwned=true;
     workSessionSavedAtLoad=data;workSessionSaveFailed=false;workSessionSaveConflict=false;updateWorkSessionUi();
@@ -1873,7 +1876,7 @@ async function runClassification(){
             const info=processingErrorFromException(imageError);
             console.warn('image processing failed',img.file.name,imageError);
             img.processingError=info.code;img.processingErrorDetail=info.detail;img.embedding=null;img.scores=null;
-            img.autoCategoryId=null;img.review=false;img.reviewReason='';img.manualCategoryId=null
+            img.autoCategoryId=null;img.review=false;img.reviewReason=''
           }
           done++;showProgress();$('#progressEta').textContent=analyzed();
           // Waiting for a worker already lets the page respond. Timers would slow down a tab in the background.
@@ -1945,9 +1948,14 @@ function renderCustomDraft(){
   }
 }
 function addCustomExamples(files){
-  const usable=Array.from(files||[]).filter(f=>accepted.test(f.name)),room=CUSTOM_EXAMPLE_LIMIT-customDraft.length;
+  const selected=Array.from(files||[]),room=CUSTOM_EXAMPLE_LIMIT-customDraft.length;
+  const usable=selected.filter(f=>f.size!==0&&accepted.test(f.name));
   customDraft.push(...usable.slice(0,room).map(file=>({file,name:file.name,url:URL.createObjectURL(file)})));
-  $('#customStatus').textContent=usable.length>room?tr('customExampleLimit'):usable.length<files.length?tr('unsupportedImages'):'';
+  let message='';
+  if(usable.length>room)message=tr('customExampleLimit');
+  else if(selected.some(f=>f.size===0))message=tr('emptyImage');
+  else if(usable.length<selected.length)message=tr('unsupportedImages');
+  $('#customStatus').textContent=message;
   renderCustomDraft()
 }
 function closeCustomCategory(){
@@ -2135,18 +2143,24 @@ function isManualDestination(id){return id==='__review__'||id==='__excluded__'||
       if(target)return confirmBulkChange($('#bulkApplyButton'),target)
     }
     function acceptBulkSuggestions(){return confirmBulkChange($('#bulkAcceptButton'),null)}
-    function undoLastEdit(){
+    function revertLastEdit(){
       const last=editHistory.pop();if(!last)return;
       const byId=new Map(images.map(x=>[x.id,x]));
       if(last.edits.some(e=>!byId.get(e.id)?.scores||byId.get(e.id).manualCategoryId!==e.after)){
         // Older entries build on this one, so none of them can be trusted.
-        editHistory=[];renderResults();return
+        editHistory=[];return
       }
       if(last.bulk)selectedImageIds.clear();
       for(const edit of last.edits){
         byId.get(edit.id).manualCategoryId=edit.before;
         if(last.bulk)selectedImageIds.add(edit.id)
       }
+      scheduleWorkSessionSave();
+      return last
+    }
+    function undoLastEdit(){
+      const last=revertLastEdit();
+      if(!last){renderResults();return}
       // Restore a review filter that emptied on commit, not a later user-selected view.
       const sameView=resultViewGeneration===last.generation,id=last.edits[0].id;
       if(last.bulk){
@@ -2157,7 +2171,7 @@ function isManualDestination(id){return id==='__review__'||id==='__excluded__'||
       resultViewGeneration++;
       let card=null;
       if(!last.bulk)visibleLimit=Math.max(visibleLimit,resultViewItems().findIndex(x=>x.id===id)+1);
-      renderResults();scheduleWorkSessionSave();
+      renderResults();
       if(!last.bulk){card=imageCard(id);card?.scrollIntoView({block:'nearest'})}
       restoreResultActionFocus($('#undoBulkButton'),card?.querySelector('.image-open')||$('#bulkCategorySelect'))
     }
@@ -2257,17 +2271,18 @@ function isManualDestination(id){return id==='__review__'||id==='__excluded__'||
       other.onchange=()=>apply.disabled=!other.value;
       apply.onclick=()=>decide(other.value);
       undo.onclick=()=>{
-        if(undo.disabled)return;
-        const {id,before}=editHistory.pop().edits[0];
-        index=queue.findIndex(x=>x.id===id);queue[index].manualCategoryId=before;
-        scheduleWorkSessionSave();showCurrent();$('#singleTitle').focus({preventScroll:true})
+        if(undo.disabled||!session||editHistory.at(-1)?.session!==session)return;
+        const last=revertLastEdit();
+        if(!last){undo.disabled=true;return}
+        index=queue.findIndex(x=>x.id===last.edits[0].id);
+        showCurrent();$('#singleTitle').focus({preventScroll:true})
       };
       // Listen on the document: replacing a focused choice moves focus from the dialog to the body.
       document.addEventListener('keydown',event=>{
         if(!dialog.open||event.altKey||event.shiftKey||/^(SELECT|INPUT|TEXTAREA)$/.test(event.target?.tagName))return;
         const key=String(event.key).toLowerCase();
         let button=null;
-        if(key==='z')button=undo;
+        if(key==='z'&&!event.repeat)button=undo;
         else if(event.ctrlKey||event.metaKey)return;
         else if(key==='arrowleft')button=previous;
         else if(key==='arrowright')button=next;
@@ -2316,14 +2331,14 @@ async function crc32File(file){
 }
 function le16(v){const a=new Uint8Array(2);new DataView(a.buffer).setUint16(0,v,true);return a}function le32(v){const a=new Uint8Array(4);new DataView(a.buffer).setUint32(0,v>>>0,true);return a}
 function zipName(s,preserveExtension=false){
-  const cleaned=String(s).replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').replace(/[. ]+$/,'');
+  // Windows checks the name before the first dot, including COM and LPT with superscript digits.
+  const cleaned=String(s).replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').replace(/[. ]+$/,'')
+    .replace(/^(con|prn|aux|nul|(?:com|lpt)[0-9¹²³]) *(?=\.|$)/i,'$1_');
   const chars=Array.from(cleaned),dot=preserveExtension?cleaned.lastIndexOf('.'):0;
   if(dot>0&&dot<cleaned.length-1){
     const ext=Array.from(cleaned.slice(dot)),base=Array.from(cleaned.slice(0,dot));
     if(ext.length<100)return base.slice(0,100-ext.length).join('')+ext.join('');
   }
-  // Windows cannot extract folders with device names, and category names can now be typed by the user.
-  if(/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(cleaned))return cleaned+'_';
   return chars.slice(0,100).join('')||'Unsorted'
 }
 function reserveUniqueZipPath(folder,fileName,usedPaths){const cleanFolder=zipName(folder),cleanName=zipName(fileName,true),dot=cleanName.lastIndexOf('.'),base=dot>0?cleanName.slice(0,dot):cleanName,ext=dot>0?cleanName.slice(dot):'';let candidate=cleanName,n=2;while(usedPaths.has(`${cleanFolder}/${candidate}`.toLowerCase())){const suffix=`_${n++}`;candidate=Array.from(base).slice(0,Math.max(1,100-Array.from(ext).length-suffix.length)).join('')+suffix+ext}const path=`${cleanFolder}/${candidate}`;usedPaths.add(path.toLowerCase());return path}
