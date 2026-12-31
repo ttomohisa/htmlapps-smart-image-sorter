@@ -53,7 +53,7 @@ function harness(extra = {}, names = []) {
     confirmBox:async()=>true,toast:m=>messages.push(m),tr:(key,values={})=>key+JSON.stringify(values),
     renderImageCard:x=>({id:x.id}),renderFailedCard:x=>({id:x.id}),processingErrorText:x=>x.processingError,
     ...extra});
-  const helpers = ['workFilePath','workFileRelativePath','workFileKey','workFileLooseKey','workRecordFile','categoryKeysMatch','isValidWorkSession','restoreScoreList','markWorkSessionConflict','workSessionStorageIsCurrent','storeWorkSession','clearWorkSessionTracking','restoreMatchingWorkRecords','addFiles','effectiveCategory','matchesResultSearch','matchesResultView','resultViewItems','resetResultSearch','setResultSearch','clearResultSearch','selectionSummary','customCategoryDefs','customCategoryToDef','customCategoryRecord','isValidCustomCategory','isManualDestination','manualCountForCategory','toggleSelection','recordEdits','formatBytes','zipName','reserveUniqueZipPath','zipPlan','updateZipUi','applyRanking','createEta','remainingTimeText'];
+  const helpers = ['workFilePath','workFileRelativePath','workFileKey','workFileLooseKey','workRecordFile','categoryKeysMatch','isValidWorkSession','parseWorkSession','restoreScoreList','markWorkSessionConflict','workSessionStorageIsCurrent','storeWorkSession','clearWorkSessionTracking','restoreMatchingWorkRecords','addFiles','effectiveCategory','matchesResultSearch','matchesResultView','resultViewItems','resetResultSearch','setResultSearch','clearResultSearch','selectionSummary','customCategoryDefs','customCategoryToDef','customCategoryRecord','isValidCustomCategory','isManualDestination','manualCountForCategory','toggleSelection','recordEdits','formatBytes','zipName','reserveUniqueZipPath','zipPlan','updateZipUi','applyRanking','createEta','remainingTimeText'];
   vm.runInContext(`const accepted=/\\.(jpe?g|png|webp|avif)$/i;\n${[...new Set([...helpers,...names])].map(sourceFunction).join('\n')}`,context);
   return {ctx:context,$,messages,elements};
 }
@@ -212,7 +212,7 @@ test('translation keys, static IDs, CSP and application JavaScript stay valid',(
 
 // Native focus transfer/blur and click bubbling are modeled here; layout and real
 // download navigation remain browser QA. Production handlers run unchanged.
-function bootApp({retainInvalidFocus=false,retainClosedDetailsRects=false}={}) {
+function bootApp({retainInvalidFocus=false,retainClosedDetailsRects=false,saved=new Map()}={}) {
   const nodes=new Map(),staticNodes=[],documentListeners=new Map(),downloads=[],nativeFocusUpdates=[];
   const document={documentElement:{lang:'en'},activeElement:null,
     addEventListener(type,fn){if(!documentListeners.has(type))documentListeners.set(type,[]);documentListeners.get(type).push(fn)},
@@ -269,11 +269,11 @@ function bootApp({retainInvalidFocus=false,retainClosedDetailsRects=false}={}) {
   };
   const $$=selector=>{const attr=/^\[([\w-]+)\]$/.exec(selector)?.[1];return attr?staticNodes.filter(x=>Object.hasOwn(x.attributes,attr)):[]};
   document.querySelector=$;document.querySelectorAll=$$;
-  const saved=new Map();let requestedAssets=0;
+  let requestedAssets=0;
   const context=vm.createContext({console,Blob,TextEncoder,TextDecoder,URL,Uint8Array,Uint32Array,DataView,Date,Math,JSON,Number,Set,Map,Array,Object,String,Boolean,URLSearchParams,
     document,
     window:{addEventListener(type,fn){if(type==='storage')this.onstorage=fn},scrollTo:noop,fetch:()=>{requestedAssets++;throw new Error('No runtime network in test')}},
-    localStorage:{getItem:key=>saved.get(key)||null,setItem:(key,value)=>saved.set(key,value),removeItem:key=>saved.delete(key)},
+    localStorage:{getItem:key=>saved.get(key)??null,setItem:(key,value)=>saved.set(key,value),removeItem:key=>saved.delete(key)},
     navigator:{language:'en'},location:{hash:'',search:''},requestAnimationFrame:fn=>fn(),setTimeout:()=>1,clearTimeout:noop,CSS:{escape:x=>x},innerWidth:375});
   let script=html.slice(html.indexOf('<script>')+8,html.indexOf('</script>',html.indexOf('<script>')));
   const replacements={__APP_CONFIG_JSON__:JSON.stringify(JSON.parse(fs.readFileSync(path.join(root,'app.config.json')))),__BUILD_MANIFEST_JSON__:'{}',__EMBEDDED_ASSET_BUNDLE_JSON__:'{}',__FIXED_CATEGORY_CATALOG_JSON__:JSON.stringify({categories:categoryDefs}),__ACCURACY_REGRESSION_CONFIG_JSON__:fs.readFileSync(path.join(root,'tests/accuracy/regression-config.json'),'utf8')};
@@ -282,6 +282,52 @@ function bootApp({retainInvalidFocus=false,retainClosedDetailsRects=false}={}) {
   script=script.slice(0,close)+`globalThis.testApi={setImages(value){images=value},getQuery(){return resultSearchQuery},getFilter(){return filter},getImages(){return images},renderResults,beginWorkSessionRestore,makeWorkSession};`+script.slice(close);
   vm.runInContext(script,context);return{ctx:context,api:context.testApi,$,document,downloads,finishNativeFocusUpdates(){for(const update of nativeFocusUpdates.splice(0))update()},requestedAssets:()=>requestedAssets};
 }
+function intakeApp(saved){
+  const h=bootApp({saved}),previews=[];
+  h.ctx.URL={createObjectURL:f=>{previews.push(f);return 'blob:'+f.name},revokeObjectURL:noop};
+  const pick=(files,input='#imageInput')=>h.$(input).onchange({target:{files}});
+  const flush=()=>{h.document.visibilityState='hidden';h.document.dispatch('visibilitychange')};
+  return {...h,previews,pick,flush};
+}
+const emptyJpg=file({name:'empty.jpg',type:'image/jpeg',size:0,webkitRelativePath:''});
+test('empty images never reach previews or autosave, including in a mixed selection',()=>{
+  const h=intakeApp();
+  const key='smart-image-sorter.work-session.v1';
+  h.pick([emptyJpg]);h.flush();
+  assert.equal(h.api.getImages().length,0);
+  assert.equal(h.$('#thumbStrip').children.length,0);
+  assert.match(h.$('#toast').textContent,/Skipped empty images/);
+  assert.equal(h.ctx.localStorage.getItem(key),null);
+  h.pick([emptyJpg,a]);h.flush();
+  assert.deepEqual(h.previews,[a]);
+  assert.equal(h.$('#thumbStrip').children.length,1);
+  assert.deepEqual(JSON.parse(h.ctx.localStorage.getItem(key)).records.map(r=>r.name),[a.name]);
+});
+test('switching languages updates image count and size without replacing thumbnails',()=>{
+  const h=intakeApp();
+  h.pick([a]);
+  const strip=h.$('#thumbStrip'),thumb=strip.children[0];
+  assert.ok(thumb);
+  assert.equal(h.$('#imageMeta').textContent,'1 image · 1.0 KB');
+  h.$('#languageButton').click();
+  assert.equal(h.$('#imageMeta').textContent,'1 枚 · 1.0 KB');
+  assert.equal(strip.children[0],thumb);
+  h.$('#languageButton').click();
+  assert.equal(h.$('#imageMeta').textContent,'1 image · 1.0 KB');
+  assert.equal(strip.children[0],thumb);
+});
+test('empty example images take no preview slots and cannot enable category creation',()=>{
+  const h=intakeApp();
+  h.$('#createCategoryButton').click();
+  h.pick([emptyJpg,a],'#customInput');
+  assert.deepEqual(h.previews,[a]);
+  assert.match(h.$('#customStatus').textContent,/Skipped empty images/);
+  assert.equal(h.$('#customExamples').children.length,1);
+  assert.equal(h.$('#customCreate').disabled,true);
+  h.pick([b],'#customInput');
+  assert.equal(h.$('#customStatus').textContent,'');
+  assert.equal(h.$('#customCreate').disabled,false);
+});
 test('full app event wiring preserves typed search through EN/JA switching and Clear',()=>{
   const h=bootApp();h.api.setImages(mixed());h.api.renderResults();const input=h.$('#resultSearchInput');input.value='旅行';input.oninput({target:input});assert.equal(h.api.getQuery(),'旅行');assert.equal(h.$('#imageGrid').children.length,1);assert.equal(h.$('#resultSearchCount').textContent,'1 matching results');
   h.$('#languageButton').onclick();assert.equal(h.api.getQuery(),'旅行');assert.equal(input.value,'旅行');assert.equal(h.$('#resultSearchCount').textContent,'一致する結果: 1枚');assert.equal(h.$('#resultSearchClearButton').textContent,'検索をクリア');
@@ -431,6 +477,40 @@ test('failed images keep their status when retry cannot start',async()=>{
       assert.equal(attempts,count<2?0:1);
     }
   }
+});
+
+test('restored manual destinations survive a sorting failure, autosave and successful retry',async()=>{
+  const files=[a,b,file({name:'skip.jpg',webkitRelativePath:''})],manual=['scenery','__review__','__excluded__'];
+  const records=files.map((f,i)=>legacyRecord(f,'food',{manualCategoryId:manual[i]}));
+  const storage=new Map();
+  const {ctx}=harness({
+    workSessionPending:{schemaVersion:1,categoryKeys:['food','scenery'],records},
+    localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},
+    innerWidth:1200,loadModels:async()=>({}),getTextTermEmbeddings:async()=>({}),
+    getImageEmbedding:async()=>{throw Error('decode failed')},
+    rankFromEmbedding:()=>[{categoryId:'food',prob:.9}],language:'en',
+    updateRuntime:noop,console:{warn:noop,error:console.error}
+  },['invalidateText','activeCategoryEntries','setClassificationControlsBusy','assertClassificationActive','runClassification',
+    'processingErrorFromException','clearProcessingFailure','canSortImages','retryFailedImages','makeWorkSession','scoreForSession',
+    'scheduleWorkSessionSave','writeLocalWorkSession','readLocalWorkSession','beginWorkSessionRestore']);
+  ctx.addFiles(files);
+  assert.ok(ctx.images.every(x=>x.scores&&x.restoredFromSession));
+  ctx.invalidateText(); // A category change invalidates scores restored without image features.
+  await ctx.runClassification();
+  assert.ok(ctx.images.every(x=>x.processingError==='decode'&&!x.scores&&!x.autoCategoryId&&!x.embedding));
+  assert.deepEqual(ctx.images.map(x=>x.manualCategoryId),manual);
+  assert.equal(ctx.zipPlan().length,0);
+  const saved=ctx.readLocalWorkSession();
+  assert.ok(saved.records.every(r=>r.processingError==='decode'));
+  assert.deepEqual(saved.records.map(r=>r.manualCategoryId),manual);
+  ctx.images=[];
+  ctx.beginWorkSessionRestore(saved);ctx.addFiles(files);
+  ctx.getImageEmbedding=async()=>({vector:[1]});
+  await ctx.retryFailedImages();
+  assert.ok(ctx.images.every(x=>!x.processingError&&x.autoCategoryId==='food'));
+  assert.deepEqual(ctx.images.map(ctx.effectiveCategory),manual);
+  assert.deepEqual(ctx.readLocalWorkSession().records.map(r=>r.manualCategoryId),manual);
+  assert.deepEqual(Array.from(ctx.zipPlan().flat(),x=>x.path),['scenery/photo.png','__review__/photo.png']);
 });
 
 test('cancelling the final image prevents classification commit and a second run',async()=>{
@@ -680,6 +760,20 @@ test('ZIP sanitization preserves extensions and complete Unicode characters',()=
   assert.ok(Array.from(p2.split('/')[1]).length<=100);
 });
 
+test('ZIP escapes Windows device names before extensions and resolves resulting collisions',async()=>{
+  const cases=[
+    ['CON.jpg','CON_.jpg'],['con_.JPG','con__2.JPG'],['nul.webp','nul_.webp'],
+    ['COM1.jpg','COM1_.jpg'],['LPT9.jpeg','LPT9_.jpeg'],['Aux.backup.png','Aux_.backup.png'],
+    ['prn .png','prn_.png'],['COM¹.png','COM¹_.png'],['conifer.jpg','conifer.jpg'],['com10.png','com10.png']
+  ];
+  const images=cases.map(([name])=>classified(new File(['x'],name),name));
+  let zip;
+  const h=loadZip(harness({images,categoryLabel:()=> 'NUL.photos',downloadBlob:blob=>{zip=blob}}));
+  assert.equal(h.ctx.zipName('CON'),'CON_');
+  await h.ctx.saveZip();
+  assert.deepEqual(await zipPaths(zip),cases.map(([,name])=>'NUL_.photos/'+name));
+});
+
 test('ZIP uses streamed Blob bytes instead of whole-file arrayBuffer copies',async()=>{
   const bytes=Uint8Array.from([11,22,33,44,55]);
   const f=new Blob([bytes]);Object.assign(f,{name:'raw.webp',lastModified:1700000000000});
@@ -763,6 +857,20 @@ test('a new batch saves a recoverable copy of an existing session before overwri
   h.ctx.images[0].manualCategoryId='food';
   h.ctx.writeLocalWorkSession();
   assert.equal(stored.get('backup'),oldRaw);
+});
+
+test('a corrupt autosave does not block a new batch or replace a valid recovery backup',()=>{
+  const main='smart-image-sorter.work-session.v1',backup='smart-image-sorter.work-session.backup.v1';
+  const previous=JSON.stringify({schemaVersion:1,categoryKeys:['food','scenery'],records:[legacyRecord(b)]});
+  for(const raw of ['{not-json','{"schemaVersion":1,"records":[]}','']){
+    const saved=new Map([[main,raw],[backup,previous]]),h=intakeApp(saved);
+    assert.equal(h.$('#workSessionRestoreBanner').hidden,true);
+    assert.equal(h.$('#clearWorkSessionButton').hidden,false);
+    h.pick([a]);h.flush();
+    assert.equal(h.$('#workSessionStatus').classList.contains('is-error'),false);
+    assert.deepEqual(JSON.parse(saved.get(main)).records.map(r=>r.path),[a.webkitRelativePath]);
+    assert.equal(saved.get(backup),previous);
+  }
 });
 
 test('failure to back up a previous session prevents destructive overwrite',()=>{
@@ -1276,8 +1384,21 @@ test('review shortcuts choose, move and undo without acting on a select or a hel
   press('1',{repeat:true});press('1',{ctrlKey:true});press('3');press('1',{target:h.$('#singleCategory')});
   assert.deepEqual(manual(),[null,null,null]);
   press('2');press('1');assert.deepEqual(manual(),['animal','food',null]);
-  press('z');press('z');assert.deepEqual(manual(),[null,null,null]);assert.equal(h.$('#singleReviewImage').src,'one');
+  press('z');press('z',{repeat:true});assert.deepEqual(manual(),['animal',null,null]);
+  press('z');assert.deepEqual(manual(),[null,null,null]);assert.equal(h.$('#singleReviewImage').src,'one');
   assert.equal(h.$('#singleUndo').disabled,true);
+});
+test('viewer undo cannot overwrite a destination that changed after the recorded edit',()=>{
+  const h=bootApp(),image=classified(a,'one',{review:true});
+  h.api.setImages([image]);h.api.renderResults();h.$('#singleReviewButton').click();
+  h.$('#singleChoices').children[0].click();
+  assert.equal(image.manualCategoryId,'food');
+  image.manualCategoryId='__excluded__';
+  h.$('#singleUndo').click();
+  assert.equal(image.manualCategoryId,'__excluded__');
+  assert.equal(h.$('#singleUndo').disabled,true);
+  h.$('#singleClose').click();
+  assert.equal(h.$('#undoBulkButton').hidden,true);
 });
 test('any image opens in the viewer, stays open after a change, and can be excluded and restored',()=>{
   const h=bootApp(),images=['one','two'].map(id=>classified(file({name:id+'.png'}),id,{url:id,scores:[{categoryId:'food',prob:.9},{categoryId:'animal',prob:.05}]}));
